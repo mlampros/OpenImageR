@@ -19,6 +19,10 @@
 * I fixed the *"bilinear"* method of the *'resizeImage()'* function, which is also used by the *'Augmentation()'* and the hash functions: the output values are always inside the range of the image (an enlarged image could have negative or too big values), the image is no longer shifted, images with a single row or column work, and a missing or infinite pixel no longer changes pixels that do not use it. It also needs much less time and memory. **Results can change**: the positions are now based on the centres of the pixels, therefore resized images and hashes that use *resize = "bilinear"* can differ from the previous versions (a resize to the same size returns the image, as before).
 * The documentation of *'resizeImage()'* now explains that an image with a maximum of at most 1.0 is multiplied by 255 (as before), and what *'normalize_pixels'* returns in this case.
 * The *'padding()'* function is faster for big images. The results do not change.
+* I fixed the *'dilationErosion()'* function: the window is now centred on the pixel (before, the pixel was its upper left corner, therefore objects moved up and left by half of the window). It is also faster, especially for big windows. **Results can change** for all windows bigger than 1 x 1.
+* The *"LoG"* method of the *'edge_detection()'* function now uses the *'range_gauss'* parameter. **Results can change** if *'range_gauss'* is not 2 (before, it was ignored). A gaussian filter whose weights are all equal, such as with a *'gaussian_dims'* of 1 or 2, now gives a clear error.
+* The *'NormalizeObject()'*, *'norm_matrix_range()'*, *'edge_detection()'* and *'imageShow()'* functions now work for images or colour channels with a single value: the normalized values are 0 (or the *'min_value'* of *'norm_matrix_range()'*) and no longer NaN. A missing pixel no longer gives an error in *'edge_detection()'*.
+* The *'RGB_to_HSV()'* function now returns a saturation of 0 (before, NaN) for black pixels, and gives an error if the image does not have 3 channels. The documentation now includes the formulas and the units.
 
 
 ## OpenImageR 1.3.0

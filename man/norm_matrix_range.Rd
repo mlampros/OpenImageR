@@ -14,7 +14,7 @@ norm_matrix_range(data, min_value = -1, max_value = 1)
 \item{max_value}{the new maximum value for the input \emph{data}}
 }
 \value{
-a matrix
+a matrix. If all values of the input \emph{data} are equal then all values of the output are equal to \emph{min_value}
 }
 \description{
 Normalize a matrix to specific range of values

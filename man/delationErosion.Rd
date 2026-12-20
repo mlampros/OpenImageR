@@ -27,7 +27,7 @@ this function performs delation or erosion to a 2- or 3- dimensional image
 }
 \details{
 This function utilizes a kernel to perform delation or erosion. The first value of the vector indicates the number of rows of the kernel, whereas
-the second value indicates the number of columns.
+the second value indicates the number of columns. The kernel is centred on the pixel, see the details of the \code{dilationErosion} function.
 }
 \examples{
 

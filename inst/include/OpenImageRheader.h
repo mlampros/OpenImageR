@@ -84,55 +84,22 @@ namespace oimageR {
       Utility_functions() { }
 
 
-      // secondary function for 'dilate_erode'
+      // secondary function for 'dilate_erode' : updates the running maximum (method 1) or minimum (method 2) of 'n' values
+      // a missing value (NaN) in 'x' is ignored, because each comparison with it is false
       //
 
-      double inner_dilate_erode(arma::rowvec& Filter, double replace_Val, unsigned int i, unsigned int j, int method, arma::mat& image) {
-
-        arma::mat tmp_kern(Filter(0), Filter(1));
-
-        tmp_kern.fill(replace_Val);
-
-        double out_val = 0.0;
-
-        for (unsigned int k = 0; k < tmp_kern.n_rows; k++) {
-
-          for (unsigned int f = 0; f < tmp_kern.n_cols; f++) {
-
-            unsigned int use_rows = i + k;
-
-            unsigned int use_cols = j + f;
-
-            if (use_rows > (image.n_rows - 1) || use_cols > (image.n_cols - 1)) {
-
-              if (method == 1) {
-
-                tmp_kern(k, f) = replace_Val;}
-
-              if (method == 2) {
-
-                tmp_kern(k, f) = replace_Val;
-              }
-            }
-
-            else {
-
-              tmp_kern(k, f) = image(i + k, j + f);
-            }
-          }
-        }
+      void update_max_min(const double* x, double* res, arma::uword n, int method) {
 
         if (method == 1) {
-
-          out_val = arma::max(arma::vectorise(tmp_kern));
+          for (arma::uword i = 0; i < n; i++) {
+            res[i] = x[i] > res[i] ? x[i] : res[i];
+          }
         }
-
-        if (method == 2) {
-
-          out_val = arma::min(arma::vectorise(tmp_kern));
+        else {
+          for (arma::uword i = 0; i < n; i++) {
+            res[i] = x[i] < res[i] ? x[i] : res[i];
+          }
         }
-
-        return out_val;
       }
 
 
@@ -140,6 +107,10 @@ namespace oimageR {
       // dilation or erosion of an image   [ matrix ]
       //
       // https://www.mathworks.com/help/images/morphological-dilation-and-erosion.html
+      //
+      // The window is centred on the pixel. If it has an even number of rows (or columns) then the erosion uses one more row after
+      // the pixel than before it, and the dilation the mirrored window, so that an erosion followed by a dilation does not move objects.
+      // The maximum (or minimum) of a window is the one of its columns, therefore first the rows and then the columns are used.
       //
 
       arma::mat diate_erode(arma::mat& image, arma::rowvec& Filter, int method = 1, int threads = 1) {
@@ -167,21 +138,70 @@ namespace oimageR {
           }
         }
 
-        arma::mat tmp_filt(image.n_rows, image.n_cols, arma::fill::zeros);
+        const arma::uword n_rows = image.n_rows;
+        const arma::uword n_cols = image.n_cols;
+        const arma::uword filt_rows = static_cast<arma::uword>(Filter(0));
+        const arma::uword filt_cols = static_cast<arma::uword>(Filter(1));
 
-        unsigned int i,j;
+        // number of rows and columns of the window before and after the pixel
+
+        const arma::uword rows_before = method == 1 ? filt_rows / 2 : (filt_rows - 1) / 2;
+        const arma::uword cols_before = method == 1 ? filt_cols / 2 : (filt_cols - 1) / 2;
+        const arma::uword rows_after = filt_rows - 1 - rows_before;
+        const arma::uword cols_after = filt_cols - 1 - cols_before;
+
+        const double start_val = method == 1 ? -arma::datum::inf : arma::datum::inf;
+
+        arma::mat tmp_rows(n_rows, n_cols);
+        arma::mat tmp_filt(n_rows, n_cols);
+
+        tmp_rows.fill(start_val);
+        tmp_filt.fill(start_val);
 
         #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(image, Filter, replace_Val, method, tmp_filt) private(i,j)
+        #pragma omp parallel for schedule(static)
         #endif
-        for (i = 0; i < image.n_rows; i++) {
+        for (arma::uword j = 0; j < n_cols; j++) {
 
-          for (j = 0; j < image.n_cols; j++) {
+          const double* x = image.colptr(j);
+          double* res = tmp_rows.colptr(j);
 
-            #ifdef _OPENMP
-            #pragma omp atomic write
-            #endif
-            tmp_filt(i,j) = inner_dilate_erode(Filter, replace_Val, i, j, method, image);
+          for (arma::uword k = 0; k <= rows_before && k < n_rows; k++) {              // the pixel and the rows before it
+
+            update_max_min(x, res + k, n_rows - k, method);
+          }
+
+          for (arma::uword k = 1; k <= rows_after && k < n_rows; k++) {               // the rows after the pixel
+
+            update_max_min(x + k, res, n_rows - k, method);
+          }
+        }
+
+        #ifdef _OPENMP
+        #pragma omp parallel for schedule(static)
+        #endif
+        for (arma::uword j = 0; j < n_cols; j++) {
+
+          double* res = tmp_filt.colptr(j);
+
+          const arma::uword first_col = j > cols_before ? j - cols_before : 0;
+          const arma::uword last_col = std::min(j + cols_after, n_cols - 1);
+
+          for (arma::uword k = first_col; k <= last_col; k++) {
+
+            update_max_min(tmp_rows.colptr(k), res, n_rows, method);
+          }
+
+          // windows with pixels outside of the image
+
+          const bool border_col = j < cols_before || j + cols_after >= n_cols;
+
+          for (arma::uword i = 0; i < n_rows; i++) {
+
+            if (border_col || i < rows_before || i + rows_after >= n_rows) {
+
+              update_max_min(&replace_Val, res + i, 1, method);
+            }
           }
         }
 
@@ -801,7 +821,7 @@ namespace oimageR {
 
 
 
-      // normalizes 'array' in range [0,1]
+      // normalizes 'array' in range [0,1]   [ a constant slice becomes 0 ]
       //
 
       arma::cube Normalize_array(arma::cube x) {
@@ -814,14 +834,16 @@ namespace oimageR {
 
           double min_val = x.slice(i).min();
 
-          x_out.slice(i) = (x.slice(i) - min_val)/(max_val - min_val);
+          double range_val = max_val == min_val ? 1.0 : max_val - min_val;
+
+          x_out.slice(i) = (x.slice(i) - min_val)/range_val;
         }
 
         return(x_out);
       }
 
 
-      // normalizes 'matrix' in range [0,1]
+      // normalizes 'matrix' in range [0,1]   [ a constant matrix becomes 0 ]
       //
 
       arma::mat Normalize_matrix(arma::mat x) {
@@ -832,7 +854,9 @@ namespace oimageR {
 
         double min_val = x.min();
 
-        x_out = (x - min_val)/(max_val - min_val);
+        double range_val = max_val == min_val ? 1.0 : max_val - min_val;
+
+        x_out = (x - min_val)/range_val;
 
         return(x_out);
       }
@@ -1446,8 +1470,10 @@ namespace oimageR {
             s_val = B(i);
           }
 
-          S(i) = 1.0 - (3.0 * s_val) / (R(i) + G(i) + B(i));
-          V(i) = (1.0 / 3.0) * (R(i) + G(i) + B(i));
+          double sum_val = R(i) + G(i) + B(i);
+
+          S(i) = (s_val == 0.0 && sum_val == 0.0) ? 0.0 : 1.0 - (3.0 * s_val) / sum_val;        // 0 for a black pixel ( 0 / 0 gives NaN )
+          V(i) = (1.0 / 3.0) * sum_val;
         }
 
         arma::cube res(x.n_rows, x.n_cols, x.n_slices);

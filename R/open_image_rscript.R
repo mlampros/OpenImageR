@@ -31,7 +31,7 @@ gaussian_kernel = function(xy_length = 2, sigma = 1.0, range_gauss = 2) {
 #' @param data a matrix
 #' @param min_value the new minimum value for the input \emph{data}
 #' @param max_value the new maximum value for the input \emph{data}
-#' @return a matrix
+#' @return a matrix. If all values of the input \emph{data} are equal then all values of the output are equal to \emph{min_value}
 #' @export
 #' @examples
 #'
@@ -48,7 +48,9 @@ norm_matrix_range = function(data, min_value = -1, max_value = 1) {
   }
 
   MIN = min(data)
-  data = (data - MIN) / (max(data) - MIN)
+  data_rng = max(data) - MIN
+  if (isTRUE(data_rng == 0)) data_rng = 1                    # constant matrix ( 0 / 0 gives NaN )
+  data = (data - MIN) / data_rng
   rng = min_value - max_value
   out = min_value - data * rng
 
@@ -101,7 +103,14 @@ switch_filter = function(kernel, conv_mod, gaussian_dims = 5, sigma = 1.0, lapla
 
   if (kernel == 'LoG') {                  # a discrete kernel approximation for laplacian of Gaussian for a sigma of 1.4, http://homepages.inf.ed.ac.uk/rbf/HIPR2/log.htm
 
-    gaus_kern = norm_matrix_range(gaussian_kernel(gaussian_dims, sigma, range_gauss = 2), 0.0, 255.0)        # pixels between 0 and 255  (by default)
+    gaus_kern = gaussian_kernel(gaussian_dims, sigma, range_gauss = range_gauss)
+
+    if (!isTRUE(max(gaus_kern) > min(gaus_kern))) {
+
+      stop("the 'LoG' method needs a gaussian filter with different weights: use a 'gaussian_dims' of at least 3 and values of 'sigma' and 'range_gauss' of a similar size", call. = F)
+    }
+
+    gaus_kern = norm_matrix_range(gaus_kern, 0.0, 255.0)        # pixels between 0 and 255  (by default)
 
     lapl_kern = laplacian_kernels(laplacian_type)
 
@@ -153,7 +162,7 @@ switch_filter = function(kernel, conv_mod, gaussian_dims = 5, sigma = 1.0, lapla
 func_chech_range = function(image) {
   
   if (inherits(image, 'matrix')) {
-    if ((max(image) != 1.0 || min(image) != 0.0)) {
+    if (!isTRUE(max(image) == 1.0 && min(image) == 0.0)) {                # isTRUE() because of missing values
       image = Normalize_matrix(image)
     }
   } else if (inherits(image, 'array') && dim(image)[3] == 3) {
@@ -183,6 +192,9 @@ func_chech_range = function(image) {
 #' @details
 #' This function takes either a matrix or a 3-dimensional array (where the third dimension is equal to 3) and it performs edge detection using one of the following filters : 'Frei_chen', 'LoG' (Laplacian of Gaussian),
 #' 'Prewitt', 'Roberts_cross', 'Scharr', 'Sobel'
+#'
+#' The parameters \emph{gaussian_dims}, \emph{sigma}, \emph{range_gauss} and \emph{laplacian_type} are used only by the 'LoG' method. The weights of the gaussian filter
+#' are computed at \emph{gaussian_dims} equally spaced positions from \emph{-range_gauss} to \emph{range_gauss}, therefore \emph{gaussian_dims} must be at least 3.
 #' @export
 #' @examples
 #'
@@ -916,7 +928,7 @@ ZCAwhiten = function(image, k, epsilon) {
 #' @return a matrix or 3-dimensional array where the third dimension is equal to 3
 #' @details
 #' This function utilizes a kernel to perform delation or erosion. The first value of the vector indicates the number of rows of the kernel, whereas
-#' the second value indicates the number of columns.
+#' the second value indicates the number of columns. The kernel is centred on the pixel, see the details of the \code{dilationErosion} function.
 #' @keywords internal
 #' @export
 #' @examples
@@ -978,7 +990,9 @@ delationErosion = function(image, Filter, method = 'delation', threads = 1) {
 #' @return a matrix or 3-dimensional array where the third dimension is equal to 3
 #' @details
 #' This function utilizes a kernel to perform dilation or erosion. The first value of the vector indicates the number of rows of the kernel, whereas
-#' the second value indicates the number of columns.
+#' the second value indicates the number of columns. The kernel is centred on the pixel. If the number of rows (or columns) of the kernel is even then
+#' the erosion uses one more row (or column) after the pixel than before it, and the dilation one more before the pixel than after it.
+#' Pixels outside of the image count as 0 for the dilation. For the erosion they count as 1 if the maximum of the image is at most 1, otherwise as 255.
 #' @export
 #' @examples
 #'
@@ -1308,7 +1322,8 @@ Augmentation = function(image, flip_mode = NULL, crop_width = NULL, crop_height 
 #' @author Lampros Mouselimis
 #' @details
 #' This is a helper function which normalizes all pixel values of the object to the range between 0 and 1. The function takes either a vector, matrix, data frame or
-#' array as input and returns a normalized object of the same type (in case of data frame it returns a matrix).
+#' array as input and returns a normalized object of the same type (in case of data frame it returns a matrix). An array is normalized
+#' separately for each slice. If all values of a vector, matrix or slice are equal then they become 0.
 #' @export
 #' @examples
 #'
@@ -1342,7 +1357,10 @@ NormalizeObject = function(x) {
 
   if (is.vector(x, mode = 'numeric')) {
 
-    out = (x - min(x))/(max(x) - min(x))
+    rng = max(x) - min(x)
+    if (isTRUE(rng == 0)) rng = 1                            # constant vector ( 0 / 0 gives NaN )
+
+    out = (x - min(x))/rng
   }
   else if (inherits(x, 'matrix')) {
 
