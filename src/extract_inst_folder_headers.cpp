@@ -71,20 +71,35 @@ Rcpp::List Gabor_generate(arma::Mat<double>& img_data, int img_nrow, int img_nco
 
   arma::Mat<double> res_out(img_data.n_rows, (u * v) * num_features, arma::fill::zeros);
 
-  arma::Mat<double> res_out_magnitude(img_data.n_rows, u * img_data.n_cols, arma::fill::zeros);
+  oimageR::Gabor_Features bank;
+
+  bank.gaborFilterBank(u, v, m, n, true);                                    // the filters are the same for all images, 'true' keeps their real and imaginary parts
+
+  int n_magnitude = img_data.n_cols;
+
+  if (downsample_vec) {
+
+    n_magnitude = bank.feat_vec_elem(img_nrow, img_ncol, d1, d2);
+  }
+
+  arma::Mat<double> res_out_magnitude(img_data.n_rows, u * n_magnitude, arma::fill::zeros);
 
   unsigned int i, k, f;
 
+  unsigned int failed_image = img_data.n_rows;                               // an exception must not leave the parallel region, therefore keep the one of the first image and raise it after the loop
+
+  std::string message;
+
   #ifdef _OPENMP
-  #pragma omp parallel for schedule(static) shared(img_data, img_ncol, img_nrow, n, m, v, u, normalize_features, downsample_vec, d2, d1, res_out, res_out_magnitude, threads) private(i,k,f)
+  #pragma omp parallel for schedule(static) shared(img_data, img_ncol, img_nrow, bank, normalize_features, downsample_vec, d2, d1, res_out, res_out_magnitude, failed_image, message) private(i,k,f)
   #endif
   for (i = 0; i < img_data.n_rows; i++) {
 
-    oimageR::Gabor_Features gab_fts;
+    try {
 
-    oimageR::gabor_feats_obj concat = gab_fts.inner_func_gabor(i, img_data, img_nrow, img_ncol, d1, d2, u, v, m, n, downsample_vec, normalize_features);
+      oimageR::Gabor_Features gab_fts;
 
-    if (!(concat.gabor_features.empty() || concat.gabor_features_Magn.empty())) {
+      oimageR::gabor_feats_obj concat = gab_fts.inner_func_gabor(i, img_data, img_nrow, img_ncol, d1, d2, bank, downsample_vec, normalize_features);
 
       for (k = 0; k < concat.gabor_features.n_cols; k++) {
 
@@ -102,6 +117,25 @@ Rcpp::List Gabor_generate(arma::Mat<double>& img_data, int img_nrow, int img_nco
         res_out_magnitude(i,f) = concat.gabor_features_Magn(0,f);
       }
     }
+    catch (const std::exception& e) {
+
+      #ifdef _OPENMP
+      #pragma omp critical(oimageR_gabor_error)
+      #endif
+      {
+        if (i < failed_image) {
+
+          failed_image = i;
+
+          message = e.what();
+        }
+      }
+    }
+  }
+
+  if (failed_image < img_data.n_rows) {
+
+    Rcpp::stop("the Gabor features of image " + std::to_string(failed_image + 1) + " can not be computed: " + message);
   }
 
   return Rcpp::List::create(Rcpp::Named("magnitude") = res_out_magnitude, Rcpp::Named("energy_aptitude") = res_out);

@@ -1850,7 +1850,7 @@ namespace oimageR {
       // matlab's 'Imfilter' using a 2-dimensional convolution of mode either "same" or "full"  [ in the 'gaborFeatures' method it defaults to 'same' because I use the input image dimensions before the double-for-loop to estimate the output-gabor-features dimensions ]
       //
 
-      arma::Mat<arma::cx_double> IMFILTER(arma::Mat<arma::cx_double> image, arma::Mat<arma::cx_double> kernel, const char* mode = "same") {
+      arma::Mat<arma::cx_double> IMFILTER(const arma::Mat<arma::cx_double>& image, const arma::Mat<arma::cx_double>& kernel, const char* mode = "same") {
 
         return arma::conv2(image, kernel, mode);
       }
@@ -1884,11 +1884,14 @@ namespace oimageR {
 
 
       // Create Gabor-features  [ to utilize in parallelized matrix-like-image loop as is the case in the mnist data ]
+      // 'bank' is an object with the filters of 'gaborFilterBank' (plot_data = true). It is only read, therefore all threads can use the same one
       //
 
-      void gaborFeatures_matrix(arma::Mat<double>& img, int d1 = 1, int d2 = 1, bool downsample_vec = false, bool normalize_features = false) {
+      void gaborFeatures_matrix(const arma::Mat<double>& img, const Gabor_Features& bank, int d1 = 1, int d2 = 1, bool downsample_vec = false, bool normalize_features = false) {
 
-        arma::Mat<arma::cx_double> img_complex = img * z;                                                        // here convert the input image to type complex so that convolution of two complex matrices (image, kernel) is feasible
+        U = bank.U;
+
+        V = bank.V;
 
         int n_elem_outer = img.n_rows * img.n_cols;
 
@@ -1913,17 +1916,16 @@ namespace oimageR {
 
           for (int j = 0; j < V; j++) {                                                                            // don't parallelize the loop (small or no benefit at all)
 
-            arma::Mat<arma::cx_double> tmp_cx_inner = IMFILTER(img_complex, gaborArray(i,j), "same");              // convolution mode defaults to 'same' [ needed so that I can estimate the 'n_elems' of the 'gaborAbs_vec' vector using the 'n_elem_outer' variable before I enter the double for-loop ]
+            // the image is real, therefore two real convolutions give the complex one of 'inner_struct_gabor' : (z * img) * (real + z * imaginary) = -(img * imaginary) + z * (img * real)
+            // convolution mode is 'same' [ needed so that I can estimate the 'n_elems' of the 'gaborAbs_vec' vector using the 'n_elem_outer' variable before I enter the double for-loop ]
 
-            arma::Mat<double> gabor_real = arma::real(tmp_cx_inner);                                               // I modified the initial matlab code and rather than keeping the arma::abs() I kept the arma::real()
+            arma::Mat<double> gabor_real = -arma::conv2(img, bank.gabor_imaginary(i,j), "same");                   // I modified the initial matlab code and rather than keeping the arma::abs() I kept the arma::real()
 
             //---------------------------------------------------------------------- magnitude = sqrt(a^2 + b^2)
 
-            arma::Mat<double> gabor_imag = arma::imag(tmp_cx_inner);
+            arma::Mat<double> gabor_imag = arma::conv2(img, bank.gabor_real(i,j), "same");
 
             arma::mat magnitude = arma::sqrt(gabor_real % gabor_real + gabor_imag % gabor_imag);
-
-            arma::vec gaborMagn_vec = arma::vectorise(magnitude);
 
             //----------------------------------------------------------------------
 
@@ -1932,7 +1934,11 @@ namespace oimageR {
               gabor_real = downsample(gabor_real, d1);
 
               gabor_real = downsample(gabor_real.t(), d2);
+
+              magnitude = downsample(downsample(magnitude, d1).t(), d2).t();                                       // transpose back, so that the magnitude is vectorised column-wise
             }
+
+            arma::vec gaborMagn_vec = arma::vectorise(magnitude);
 
             arma::vec gaborAbs_vec = arma::vectorise(gabor_real);
 
@@ -1971,13 +1977,15 @@ namespace oimageR {
 
       gabor_feats_obj inner_func_gabor(unsigned int i, arma::Mat<double>& img_data, int img_nrow, int img_ncol, int d1, int d2,
 
-                                       int u, int v, int m, int n, bool downsample_vec = false, bool normalize_features = false) {
+                                       const Gabor_Features& bank, bool downsample_vec = false, bool normalize_features = false) {
 
         arma::Mat<double> tmp_mt = arma::reshape(img_data.row(i), img_nrow, img_ncol);
 
-        gaborFilterBank(u, v, m, n, false);
+        tmp_mt.replace(arma::datum::inf, arma::datum::nan);                                // an infinite pixel gives missing values, as in 'gaborFeaturesRcpp'
 
-        gaborFeatures_matrix(tmp_mt, d1, d2, downsample_vec, normalize_features);
+        tmp_mt.replace(-arma::datum::inf, arma::datum::nan);
+
+        gaborFeatures_matrix(tmp_mt, bank, d1, d2, downsample_vec, normalize_features);
 
         arma::Mat<double> local_energy  = arma::sum(arma::pow(gabor_features, 2.0), 0);
 
@@ -1987,7 +1995,7 @@ namespace oimageR {
 
         gabor_features_Magn = arma::vectorise(gabor_features_Magn).t();
 
-        return {mean_aplitude, gabor_features_Magn};
+        return {concat, gabor_features_Magn};
       }
 
 
@@ -2068,8 +2076,6 @@ namespace oimageR {
 
         arma::mat magnitude = arma::sqrt(gabor_real % gabor_real + gabor_imag % gabor_imag);
 
-        arma::vec gaborMagn_vec = arma::vectorise(magnitude);
-
         //----------------------------------------------------------------------
 
         if (downsample_vec) {
@@ -2077,7 +2083,11 @@ namespace oimageR {
           gabor_real = gbf.downsample(gabor_real, d1);
 
           gabor_real = gbf.downsample(gabor_real.t(), d2);
+
+          magnitude = gbf.downsample(gbf.downsample(magnitude, d1).t(), d2).t();                                   // transpose back, so that the magnitude is vectorised column-wise
         }
+
+        arma::vec gaborMagn_vec = arma::vectorise(magnitude);
 
         arma::vec gaborAbs_vec = arma::vectorise(gabor_real);
 

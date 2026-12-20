@@ -15,6 +15,9 @@ Gabor Feature Extraction
 \details{
 In case of an RGB image (3-dimensional where the third dimension is equal to 3) one can use the \emph{rgb_2gray()} to convert the image to a 2-dimensional one
 
+The \emph{energy_aptitude} of the \emph{gabor_feature_extraction} and \emph{gabor_feature_engine} functions has first the local energy and then the amplitude of all filters (2 * scales * orientations columns).
+The \emph{magnitude} has for each scale the (downsampled) rows times the (downsampled) columns of the image.
+
 I added the option \emph{downsample_gabor} to the original matlab code based on the following question on stackoverflow : \emph{https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filters}
 }
 \section{Methods}{
@@ -223,13 +226,13 @@ https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filte
 
 \item{\code{gabor_columns}}{a numeric value. Number of columns of the 2-D Gabor filter (an odd integer number, usually set to 39 depending on the image size)       ( gabor_filter_bank function )}
 
-\item{\code{downsample_gabor}}{either TRUE or FALSE. If TRUE then downsampling of data will take place. The \emph{downsample_rows} and \emph{downsample_cols} should be adjusted accordingly. Downsampling does not affect the output plots but the output \emph{gabor_features}     ( gabor_feature_extraction function )}
+\item{\code{downsample_gabor}}{either TRUE or FALSE. If TRUE then downsampling of data will take place. The \emph{downsample_rows} and \emph{downsample_cols} should be adjusted accordingly. Downsampling does not affect the output plots but the output \emph{gabor_features}, which are then computed from every \emph{downsample_rows}-th row and every \emph{downsample_cols}-th column of the filtered images (starting from the first one)     ( gabor_feature_extraction, gabor_feature_engine functions )}
 
 \item{\code{plot_data}}{either TRUE or FALSE. If TRUE then data needed for plotting will be returned     ( gabor_filter_bank, gabor_feature_extraction functions )}
 
-\item{\code{downsample_rows}}{either NULL or a numeric value specifying the factor of downsampling along rows    ( gabor_feature_extraction function )}
+\item{\code{downsample_rows}}{either NULL or a numeric value (at least 1) specifying the factor of downsampling along rows    ( gabor_feature_extraction, gabor_feature_engine functions )}
 
-\item{\code{downsample_cols}}{either NULL or a numeric value specifying the factor of downsampling along columns    ( gabor_feature_extraction function )}
+\item{\code{downsample_cols}}{either NULL or a numeric value (at least 1) specifying the factor of downsampling along columns    ( gabor_feature_extraction, gabor_feature_engine functions )}
 
 \item{\code{normalize_features}}{either TRUE or FALSE. If TRUE then the output gabor-features will be normalized to zero mean and unit variance    ( gabor_feature_extraction function )}
 
@@ -267,11 +270,11 @@ https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filte
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{img_data}}{a numeric matrix specifying the input data (gabor_feature_engine function)}
+\item{\code{img_data}}{a numeric matrix or data frame specifying the input data, where each row is an image (gabor_feature_engine function)}
 
-\item{\code{img_nrow}}{an integer specifying the number of rows of the input matrix (gabor_feature_engine function)}
+\item{\code{img_nrow}}{an integer specifying the number of rows of each image (gabor_feature_engine function)}
 
-\item{\code{img_ncol}}{an integer specifying the number of columns of the input matrix (gabor_feature_engine function)}
+\item{\code{img_ncol}}{an integer specifying the number of columns of each image. The \emph{img_nrow} times \emph{img_ncol} must be equal to the number of columns of \emph{img_data} (gabor_feature_engine function)}
 
 \item{\code{scales}}{a numeric value. Number of scales (usually set to 5)     ( gabor_filter_bank function )}
 
@@ -281,11 +284,11 @@ https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filte
 
 \item{\code{gabor_columns}}{a numeric value. Number of columns of the 2-D Gabor filter (an odd integer number, usually set to 39 depending on the image size)       ( gabor_filter_bank function )}
 
-\item{\code{downsample_gabor}}{either TRUE or FALSE. If TRUE then downsampling of data will take place. The \emph{downsample_rows} and \emph{downsample_cols} should be adjusted accordingly. Downsampling does not affect the output plots but the output \emph{gabor_features}     ( gabor_feature_extraction function )}
+\item{\code{downsample_gabor}}{either TRUE or FALSE. If TRUE then downsampling of data will take place. The \emph{downsample_rows} and \emph{downsample_cols} should be adjusted accordingly. Downsampling does not affect the output plots but the output \emph{gabor_features}, which are then computed from every \emph{downsample_rows}-th row and every \emph{downsample_cols}-th column of the filtered images (starting from the first one)     ( gabor_feature_extraction, gabor_feature_engine functions )}
 
-\item{\code{downsample_rows}}{either NULL or a numeric value specifying the factor of downsampling along rows    ( gabor_feature_extraction function )}
+\item{\code{downsample_rows}}{either NULL or a numeric value (at least 1) specifying the factor of downsampling along rows    ( gabor_feature_extraction, gabor_feature_engine functions )}
 
-\item{\code{downsample_cols}}{either NULL or a numeric value specifying the factor of downsampling along columns    ( gabor_feature_extraction function )}
+\item{\code{downsample_cols}}{either NULL or a numeric value (at least 1) specifying the factor of downsampling along columns    ( gabor_feature_extraction, gabor_feature_engine functions )}
 
 \item{\code{normalize_features}}{either TRUE or FALSE. If TRUE then the output gabor-features will be normalized to zero mean and unit variance    ( gabor_feature_extraction function )}
 
