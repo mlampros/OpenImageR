@@ -449,12 +449,12 @@ BEGIN_RCPP
 END_RCPP
 }
 // resize_bilinear_rcpp
-arma::mat resize_bilinear_rcpp(arma::mat image, double width, double height);
+arma::mat resize_bilinear_rcpp(arma::mat& image, double width, double height);
 RcppExport SEXP _OpenImageR_resize_bilinear_rcpp(SEXP imageSEXP, SEXP widthSEXP, SEXP heightSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< arma::mat >::type image(imageSEXP);
+    Rcpp::traits::input_parameter< arma::mat& >::type image(imageSEXP);
     Rcpp::traits::input_parameter< double >::type width(widthSEXP);
     Rcpp::traits::input_parameter< double >::type height(heightSEXP);
     rcpp_result_gen = Rcpp::wrap(resize_bilinear_rcpp(image, width, height));

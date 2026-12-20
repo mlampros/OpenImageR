@@ -463,11 +463,9 @@ arma::mat resize_nearest_rcpp(arma::mat image, double width, double height) {
 
 // main function for bilinear interpolation   [ output : matrix ]
 //
-// modification of http://stackoverflow.com/questions/26142288/resize-an-image-with-bilinear-interpolation-without-imresize?lq=1
-//
 
 // [[Rcpp::export]]
-arma::mat resize_bilinear_rcpp(arma::mat image, double width, double height) {
+arma::mat resize_bilinear_rcpp(arma::mat& image, double width, double height) {
 
   oimageR::Utility_functions UTLF;
   return UTLF.resize_bilinear_rcpp(image, width, height);

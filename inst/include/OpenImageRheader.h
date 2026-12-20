@@ -585,57 +585,27 @@ namespace oimageR {
           Rcpp::stop("The 'new_cols' should be greater than columns of the input data");
         }
 
-        unsigned int dif_rows = new_rows - x.n_rows;
-        arma::mat concat_row(1, x.n_cols);
+        arma::uword dif_rows = new_rows - x.n_rows;
+        arma::uword dif_cols = new_cols - x.n_cols;
 
-        int rows_start = 0;
-        int rows_end = 0;
+        arma::uword rows_start = dif_rows / 2;                 // the first extra row is added at the end, the second at the start, etc.
+        arma::uword rows_end = dif_rows - rows_start;
+        arma::uword cols_start = dif_cols / 2;
+        arma::uword cols_end = dif_cols - cols_start;
 
-        if (dif_rows > 0) {
+        arma::mat out(new_rows, new_cols);
+        out.fill(fill_value);
 
-          concat_row.fill(fill_value);
+        if (!x.is_empty()) {
 
-          for (unsigned int i = 0; i < dif_rows; i++) {
-
-            if (EVEN(i)) {
-              x = arma::join_cols(x, concat_row);
-              rows_end++;
-            }
-            else {
-              x = arma::join_cols(concat_row, x);
-              rows_start++;
-            }
-          }
+          out.submat(rows_start, cols_start, arma::size(x)) = x;
         }
 
-        arma::mat concat_col(x.n_rows, 1);
-        unsigned int dif_cols = new_cols - x.n_cols;
-
-        int cols_start = 0;
-        int cols_end = 0;
-
-        if (dif_cols > 0) {
-
-          concat_col.fill(fill_value);
-
-          for (unsigned int i = 0; i < dif_cols; i++) {
-
-            if (EVEN(i)) {
-              x = arma::join_rows(x, concat_col);
-              cols_end++;
-            }
-            else {
-              x = arma::join_rows(concat_col, x);
-              cols_start++;
-            }
-          }
-        }
-
-        return Rcpp::List::create( Rcpp::Named("data") = x,
-                                   Rcpp::Named("padded_start") = rows_start,
-                                   Rcpp::Named("padded_end") = rows_end,
-                                   Rcpp::Named("padded_left") = cols_start,
-                                   Rcpp::Named("padded_right") = cols_end );
+        return Rcpp::List::create( Rcpp::Named("data") = out,
+                                   Rcpp::Named("padded_start") = static_cast<int>(rows_start),
+                                   Rcpp::Named("padded_end") = static_cast<int>(rows_end),
+                                   Rcpp::Named("padded_left") = static_cast<int>(cols_start),
+                                   Rcpp::Named("padded_right") = static_cast<int>(cols_end) );
       }
 
 
@@ -702,69 +672,99 @@ namespace oimageR {
       }
 
 
+      // position of the centre of each output pixel in the input : (i + 0.5) * size_in / size_out - 0.5 , limited to the first and last
+      // pixel centre. 'lower' is the pixel before this position and 'weight' (0 <= weight < 1) the weight of the pixel after it. The
+      // positions are computed with integers, so that a position on a pixel centre has a weight of exactly 0
+      //
+
+      void bilinear_index(arma::uword size_in, arma::uword size_out, arma::uvec& lower, arma::vec& weight) {
+
+        lower.zeros(size_out);
+        weight.zeros(size_out);
+
+        unsigned long long denom = 2ULL * size_out;
+
+        for (arma::uword i = 0; i < size_out; i++) {
+
+          unsigned long long centre = (2ULL * i + 1ULL) * size_in;
+
+          if (centre <= size_out) continue;                                    // before the first pixel centre
+
+          unsigned long long numer = centre - size_out;
+
+          lower(i) = static_cast<arma::uword>(numer / denom);
+
+          if (lower(i) >= size_in - 1) {                                       // at or after the last pixel centre
+
+            lower(i) = size_in - 1;
+          }
+          else {
+
+            weight(i) = static_cast<double>(numer % denom) / static_cast<double>(denom);
+          }
+        }
+      }
+
+
+      // weighted mean of two pixels. A pixel without weight is not used ( it can be missing ), and the result is limited to the range of
+      // the two pixels because of the rounding errors ( it stays NaN if one of them is NaN )
+      //
+
+      inline double bilinear_mix(double a, double b, double weight) {
+
+        if (weight == 0.0) return a;
+
+        double value = (1.0 - weight) * a + weight * b;
+
+        return std::min(std::max(value, std::min(a, b)), std::max(a, b));
+      }
+
+
       // main function for bilinear interpolation   [ output : matrix ]
       //
-      // modification of http://stackoverflow.com/questions/26142288/resize-an-image-with-bilinear-interpolation-without-imresize?lq=1
-      //
 
-      arma::mat resize_bilinear_rcpp(arma::mat image, double width, double height) {
+      arma::mat resize_bilinear_rcpp(const arma::mat& image, double width, double height) {
 
-        double in_rows = image.n_rows;
-        double in_cols = image.n_cols;
+        // this function runs in OpenMP threads, therefore it must not call R ( Rcpp::warning, Rcpp::stop )
 
-        double S_R = in_rows / width;
-        double S_C = in_cols / height;
-
-        arma::mat cf = meshgrid_x(width, height) + 1;
-        arma::mat rf = meshgrid_y(width, height) + 1;
-
-        rf = rf * S_R;
-        cf = cf * S_C;
-
-        arma::mat r = floor(rf);
-        arma::mat c = floor(cf);
-
-        r = replaceVal(r, 1, 1, 2);
-        c = replaceVal(c, 1, 1, 2);
-
-        r = replaceVal(r, in_rows - 1, in_rows - 1, 1);
-        c = replaceVal(c, in_cols - 1, in_cols - 1, 1);
-
-        arma::Mat<double> delta_R = rf - r;
-        arma::Mat<double> delta_C = cf - c;
-
-        arma::rowvec in1_ind = Vectz( (c - 1) * in_rows + r );
-        arma::rowvec in2_ind = Vectz( (c - 1) * in_rows + (r + 1) );
-        arma::rowvec in3_ind = Vectz( c * in_rows + r );
-        arma::rowvec in4_ind = Vectz( c * in_rows + (r + 1) );
-
-        arma::rowvec vect_image = Vectz(image);
-
-        arma::rowvec in1_IND(in1_ind.n_elem, arma::fill::zeros);
-        arma::rowvec in2_IND(in2_ind.n_elem, arma::fill::zeros);
-        arma::rowvec in3_IND(in3_ind.n_elem, arma::fill::zeros);
-        arma::rowvec in4_IND(in4_ind.n_elem, arma::fill::zeros);
-
-        for (unsigned int i = 0; i < in1_ind.n_elem; i++) {
-
-          in1_IND(i) = vect_image(in1_ind(i) - 1);
-          in2_IND(i) = vect_image(in2_ind(i) - 1);
-          in3_IND(i) = vect_image(in3_ind(i) - 1);
-          in4_IND(i) = vect_image(in4_ind(i) - 1);
+        if (image.is_empty() || !(width >= 1.0 && height >= 1.0)) {
+          throw std::invalid_argument("the image must not be empty and the new width and height have to be at least 1");
         }
 
-        arma::mat tmp_out = ( vec2mat_colwise(in1_IND, width, height) % (1.0 - delta_R) % (1.0 - delta_C) ) + ( vec2mat_colwise(in2_IND, width, height) % (delta_R) % (1.0 - delta_C) ) +
+        arma::uvec row_lower, col_lower;
+        arma::vec row_weight, col_weight;
 
-          ( vec2mat_colwise(in3_IND, width, height) % (1.0 - delta_R) % (delta_C) ) + ( vec2mat_colwise(in4_IND, width, height) % (delta_R) % (delta_C) );
+        bilinear_index(image.n_rows, static_cast<arma::uword>(width), row_lower, row_weight);
+        bilinear_index(image.n_cols, static_cast<arma::uword>(height), col_lower, col_weight);
 
-        return(tmp_out);
+        arma::mat out(row_lower.n_elem, col_lower.n_elem);
+
+        for (arma::uword j = 0; j < out.n_cols; j++) {
+
+          const double* left = image.colptr(col_lower(j));
+          const double* right = image.colptr(std::min(col_lower(j) + 1, image.n_cols - 1));
+          double* out_col = out.colptr(j);
+
+          for (arma::uword i = 0; i < out.n_rows; i++) {
+
+            arma::uword upper = row_lower(i);
+            arma::uword below = std::min(upper + 1, image.n_rows - 1);
+
+            double value_left = bilinear_mix(left[upper], left[below], row_weight(i));
+            double value_right = bilinear_mix(right[upper], right[below], row_weight(i));
+
+            out_col[i] = bilinear_mix(value_left, value_right, col_weight(j));
+          }
+        }
+
+        return(out);
       }
 
 
       // function for bilinear interpolation   [ output : array ]
       //
 
-      arma::cube bilinear_array(arma::cube image, double width, double height) {
+      arma::cube bilinear_array(const arma::cube& image, double width, double height) {
 
         arma::cube cube_out(width, height, 3);
 
