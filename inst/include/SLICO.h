@@ -742,10 +742,10 @@ void SLICO::GetLABXYSeeds_ForGivenK(
   int sz = m_width*m_height;
   double step = sqrt(double(sz)/double(K));
   // int T = step;                                   // I commented this one because it gave : "warning: unused variable 'T' [-Wunused-variable]"
-  int xoff = step/2;
-  int yoff = step/2;
+  int xoff = min(int(step/2), m_width-1);         // keep the first seed inside the image
+  int yoff = min(int(step/2), m_height-1);
 
-  int n(0);int r(0);
+  int r(0);                                       // the grid can have more points than K (which is only a target), all of them are used
   for( int y = 0; y < m_height; y++ )
   {
     int Y = y*step + yoff;
@@ -759,11 +759,6 @@ void SLICO::GetLABXYSeeds_ForGivenK(
 
       int i = Y*m_width + X;
 
-      //_ASSERT(n < K);                   // assert is not allowed on CRAN
-      if (n >= K) {
-        Rcpp::stop("The 'K' parameter (number-of-superpixels) should be bigger than 'n' in the 'SLICO::GetLABXYSeeds_ForGivenK()' function!");
-      }
-
       //kseedsl[n] = m_lvec[i];
       //kseedsa[n] = m_avec[i];
       //kseedsb[n] = m_bvec[i];
@@ -774,7 +769,6 @@ void SLICO::GetLABXYSeeds_ForGivenK(
       kseedsb.push_back(m_bvec[i]);
       kseedsx.push_back(X);
       kseedsy.push_back(Y);
-      n++;
     }
     r++;
   }
@@ -889,6 +883,29 @@ void SLICO::PerformSuperpixelSegmentation_VariableSandM (
       }
     }
     //-----------------------------------------------------------------
+    // A pixel outside of all search windows takes the label of the
+    // nearest seed, so that a label of -1 is never used as an index
+    //-----------------------------------------------------------------
+    for( int i = 0; i < sz; i++ )
+    {
+      if( klabels[i] >= 0 ) continue;
+      distxy[i] = DBL_MAX;
+      for( int n = 0; n < numk; n++ )
+      {
+        double d = (i%m_width - kseedsx[n])*(i%m_width - kseedsx[n]) +
+          (i/m_width - kseedsy[n])*(i/m_width - kseedsy[n]);
+        if( d < distxy[i] )
+        {
+          distxy[i] = d;
+          klabels[i] = n;
+        }
+      }
+      int n = klabels[i];
+      distlab[i] = (m_lvec[i] - kseedsl[n])*(m_lvec[i] - kseedsl[n]) +
+        (m_avec[i] - kseedsa[n])*(m_avec[i] - kseedsa[n]) +
+        (m_bvec[i] - kseedsb[n])*(m_bvec[i] - kseedsb[n]);
+    }
+    //-----------------------------------------------------------------
     // Assign the max color distance for a cluster
     //-----------------------------------------------------------------
     if(0 == numitr)
@@ -931,16 +948,13 @@ void SLICO::PerformSuperpixelSegmentation_VariableSandM (
     {for( int k = 0; k < numk; k++ )
     {
       //_ASSERT(clustersize[k] > 0);                   // assert is not allowed on CRAN
-      if (clustersize[k] <= 0) {
-        Rcpp::stop("The 'clustersize[k]' variable should be greater than '0' in the 'SLICO::PerformSuperpixelSegmentation_VariableSandM()' function!");
-      }
-
-      if( clustersize[k] <= 0 ) clustersize[k] = 1;
+      if( clustersize[k] <= 0 ) continue;              // a seed without pixels (for instance two seeds at the same pixel) stays where it is
       inv[k] = 1.0/double(clustersize[k]);//computing inverse now to multiply, than divide later
     }}
 
     {for( int k = 0; k < numk; k++ )
     {
+      if( clustersize[k] <= 0 ) continue;
       kseedsl[k] = sigmal[k]*inv[k];
       kseedsa[k] = sigmaa[k]*inv[k];
       kseedsb[k] = sigmab[k]*inv[k];

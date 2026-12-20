@@ -1,4 +1,9 @@
 
+## OpenImageR 1.3.1
+
+* I fixed the *'superpixels()'* function: it no longer ends the R session for small or narrow images or for a very small or very big number of superpixels, the *"slico"* method works for every number of superpixels from 1 on, and the *"slic"* method no longer loses memory in each call. **Results can change**: *'lab_data'* of a 2-dimensional image is now the lightness (it was the b-channel, which is about 0), and it can be returned without *'return_slic_data'*. Pixel values that are missing, infinite or outside of 0 to 255 (they gave wrong colours) and an output file that can not be written now give an error.
+
+
 ## OpenImageR 1.3.0
 
 * I updated the README.md file related to "[[Rcpp::plugins(cpp11)]]", which was removed in the previous version

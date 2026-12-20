@@ -1533,13 +1533,24 @@ namespace oimageR {
         if (CHANNELS != 3 && CHANNELS != 1) {                                               // raise an error if the image is not 3-dimensional
           Rcpp::stop("The input image should be either a 2-dimensional (matrix) or a 3-dimensional object (RGB) where the third dimension is equal to 3");
         }
+        if (method != "slic" && method != "slico") {
+          Rcpp::stop("Invalid 'method' parameter!");
+        }
+        if (num_superpixel < 1) {                                                           // a missing value (NA) is a negative number here
+          Rcpp::stop("The number of superpixels should be at least 1!");
+        }
+        if (method == "slic" && !std::isfinite(compactness_factor)) {
+          Rcpp::stop("The 'compactness' parameter should be a finite number!");
+        }
+        if (!image.is_finite()) {
+          Rcpp::stop("The input image should not have missing or infinite values!");
+        }
         double im_MAX = image.max();
         double im_MIN = image.min();
         int ROWS = image.n_rows;
         int COLS = image.n_cols;
         int sz = COLS * ROWS;
-        unsigned int* pbuff = new unsigned int[sz];                                         // initialize the pointer array
-        int* klabels = new int[sz];                                                         // Initialize parameters
+        num_superpixel = std::min(num_superpixel, sz);                                      // not more superpixels than pixels
         unsigned int blue, green, red;
         int numlabels = 0;
         arma::cube dat_cube_lab;
@@ -1548,6 +1559,14 @@ namespace oimageR {
           image *= 255;
           Rcpp::warning("The input data has values between " + std::to_string(im_MIN) + " and " + std::to_string(im_MAX) +  ". The image-data will be multiplied by the value: 255!");
         }
+        if (image.min() <= -1.0 || image.max() >= 256.0) {                                  // the decimals are cut off below, thus for instance -0.5 becomes 0 and 255.5 becomes 255
+          Rcpp::stop("The pixel values of the input image should be between 0 and 255 (or between 0 and 1)!");
+        }
+        std::vector<unsigned int> vec_pbuff(sz);                                            // the vectors free their memory in case of an error too
+        std::vector<int> vec_klabels(sz);
+        unsigned int* pbuff = vec_pbuff.data();
+        int* klabels = vec_klabels.data();
+
         if (verbose) {
           Rcpp::Rcout << "The input image has the following dimensions: " << image.n_rows << " " << image.n_cols << " " << image.n_slices << std::endl;
         }
@@ -1576,16 +1595,13 @@ namespace oimageR {
             dat_cube_lab = segment_slic.return_lab();                                       // return the initial data in Lab-colour format
           }
         }
-        else if (method == "slico") {
+        else {                                                                              // 'slico'
           SLICO segment_slico;
           segment_slico.PerformSLICO_ForGivenK(pbuff, COLS, ROWS, klabels, numlabels, num_superpixel);            // the compactness parameter is not used in the "slico" method
           segment_slico.DrawContoursAroundSegments(pbuff, klabels, COLS, ROWS, 0xff0000);
           if (return_lab_data) {
             dat_cube_lab = segment_slico.return_lab();                                      // return the initial data in Lab-colour format
           }
-        }
-        else {
-          Rcpp::stop("Invalid 'method' parameter!");
         }
 
         arma::mat ROW_3mat;
@@ -1612,15 +1628,14 @@ namespace oimageR {
         int store_n_cols = arma_3d.n_cols;
 
         arma::mat tmp_slice, tmp_lab;
-        if ( (write_slic != "") || return_slic_data || return_lab_data) {
-          if (CHANNELS == 1) {                                                                 // subset the data for the 2-dimensional case
+        if (CHANNELS == 1) {                                                                   // subset the data for the 2-dimensional case
+          if (!arma_3d.is_empty()) {
             tmp_slice = arma_3d.slice(2);                                                      // save slice 2 because I reverted the 'color' order
             arma_3d.reset();                                                                   // after reseting I have to set-the-size, otherwise it gives an error
-
-            if (return_lab_data) {
-              tmp_lab = dat_cube_lab.slice(2);
-              dat_cube_lab.reset();
-            }
+          }
+          if (return_lab_data) {
+            tmp_lab = dat_cube_lab.slice(0);                                                   // slice 0 is the lightness (L), a and b are about 0 for a gray image
+            dat_cube_lab.reset();
           }
         }
 
@@ -1628,14 +1643,16 @@ namespace oimageR {
           Rcpp::Rcout << "The output image has the following dimensions: " << store_n_rows << " " << store_n_cols << " " << CHANNELS << std::endl;
         }
         if (write_slic != "") {                                                             // write the data to a binary file using armadillo
+          bool saved = (CHANNELS == 1) ? tmp_slice.save(write_slic) : arma_3d.save(write_slic);
+          if (!saved) {
+            Rcpp::stop("The data could not be saved to '" + write_slic + "'!");
+          }
           if (CHANNELS == 1) {
-            tmp_slice.save(write_slic);
             if (!return_slic_data) {
               tmp_slice.reset();            // if 'return_slic_data' is set tp false, reset the size of the cube to zero after saving the data
             }
           }
           else {
-            arma_3d.save(write_slic);
             if (!return_slic_data) {
               arma_3d.reset();              // if 'return_slic_data' is set tp false, reset the size of the cube to zero after saving the data
             }
@@ -1651,8 +1668,6 @@ namespace oimageR {
           }
         }
 
-        if (pbuff) delete [] pbuff;                                                         // Clean up
-        if (klabels) delete [] klabels;
         Rcpp::List all_obj;
 
         if (CHANNELS == 1) {

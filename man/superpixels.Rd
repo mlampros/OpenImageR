@@ -17,17 +17,17 @@ superpixels(
 )
 }
 \arguments{
-\item{input_image}{either a 2-dimensional or a 3-dimensional input image where the third dimension is equal to 3 (the range of the pixel values should be preferably in the range 0 to 255)}
+\item{input_image}{either a 2-dimensional or a 3-dimensional input image where the third dimension is equal to 3 (the pixel values should be in the range 0 to 255, or in the range 0 to 1 in which case they are multiplied by 255. Missing, infinite or other values give an error)}
 
 \item{method}{a character string specifying the method to use. Either "slic" or "slico"}
 
-\item{superpixel}{a numeric value specifying the number of superpixels to use}
+\item{superpixel}{a numeric value specifying the number of superpixels to use (at least 1). It is a target, the resulting number of superpixels can be smaller or bigger. A value bigger than the number of pixels is reduced to the number of pixels}
 
 \item{compactness}{a numeric value specifying the compactness parameter. The \emph{compactness} parameter is needed only if \emph{method} is "slic". The "slico" method adaptively chooses the compactness parameter for each superpixel differently.}
 
 \item{return_slic_data}{a boolean. If TRUE then the resulted slic or slico data will be returned}
 
-\item{return_lab_data}{a boolean. If TRUE then the Lab data will be returned ( the Lab-colour format )}
+\item{return_lab_data}{a boolean. If TRUE then the Lab data will be returned ( the Lab-colour format ). For a 2-dimensional image this is a matrix with the lightness (L)}
 
 \item{return_labels}{a boolean. If TRUE then the labels will be returned}
 

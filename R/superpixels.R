@@ -2,12 +2,12 @@
 #' SLIC and SLICO superpixel implementations
 #'
 #'
-#' @param input_image either a 2-dimensional or a 3-dimensional input image where the third dimension is equal to 3 (the range of the pixel values should be preferably in the range 0 to 255)
+#' @param input_image either a 2-dimensional or a 3-dimensional input image where the third dimension is equal to 3 (the pixel values should be in the range 0 to 255, or in the range 0 to 1 in which case they are multiplied by 255. Missing, infinite or other values give an error)
 #' @param method a character string specifying the method to use. Either "slic" or "slico"
-#' @param superpixel a numeric value specifying the number of superpixels to use
+#' @param superpixel a numeric value specifying the number of superpixels to use (at least 1). It is a target, the resulting number of superpixels can be smaller or bigger. A value bigger than the number of pixels is reduced to the number of pixels
 #' @param compactness a numeric value specifying the compactness parameter. The \emph{compactness} parameter is needed only if \emph{method} is "slic". The "slico" method adaptively chooses the compactness parameter for each superpixel differently.
 #' @param return_slic_data a boolean. If TRUE then the resulted slic or slico data will be returned
-#' @param return_lab_data a boolean. If TRUE then the Lab data will be returned ( the Lab-colour format )
+#' @param return_lab_data a boolean. If TRUE then the Lab data will be returned ( the Lab-colour format ). For a 2-dimensional image this is a matrix with the lightness (L)
 #' @param return_labels a boolean. If TRUE then the labels will be returned
 #' @param write_slic a character string. If not an empty string ("") then it should be a path to the output file with extension .bin ( for instance "/my_dir/output.bin" ). The data will be saved in binary format.
 #' @param verbose a boolean. If TRUE then information will be printed in the R session

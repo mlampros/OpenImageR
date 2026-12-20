@@ -656,11 +656,14 @@ void SLIC::GetLABXYSeeds_ForGivenStepSize(
   int xerr = m_width  - STEP*xstrips;if(xerr < 0){xstrips--;xerr = m_width - STEP*xstrips;}
   int yerr = m_height - STEP*ystrips;if(yerr < 0){ystrips--;yerr = m_height- STEP*ystrips;}
 
+  if(xstrips < 1) xstrips = 1;                    // an image side shorter than STEP still gets one strip, otherwise there are no seeds
+  if(ystrips < 1) ystrips = 1;
+
   double xerrperstrip = double(xerr)/double(xstrips);
   double yerrperstrip = double(yerr)/double(ystrips);
 
-  int xoff = STEP/2;
-  int yoff = STEP/2;
+  int xoff = min(STEP/2, m_width-1);              // keep the first seed inside the image
+  int yoff = min(STEP/2, m_height-1);
   //-------------------------
   numseeds = xstrips*ystrips;
   //-------------------------
@@ -840,6 +843,25 @@ void SLIC::PerformSuperpixelSLIC(
             distvec[i] = dist;
             klabels[i]  = n;
           }
+        }
+      }
+    }
+    //-----------------------------------------------------------------
+    // A pixel outside of all search windows takes the label of the
+    // nearest seed, so that a label of -1 is never used as an index
+    //-----------------------------------------------------------------
+    for( int i = 0; i < sz; i++ )
+    {
+      if( klabels[i] >= 0 ) continue;
+      double mindist = DBL_MAX;
+      for( int n = 0; n < numk; n++ )
+      {
+        distxy = (i%m_width - kseedsx[n])*(i%m_width - kseedsx[n]) +
+          (i/m_width - kseedsy[n])*(i/m_width - kseedsy[n]);
+        if( distxy < mindist )
+        {
+          mindist = distxy;
+          klabels[i] = n;
         }
       }
     }
@@ -1385,7 +1407,7 @@ void SLIC::DoSuperpixelSegmentation_ForGivenSuperpixelSize(
     const double&               compactness)
 {
   //------------------------------------------------
-  const int STEP = sqrt(double(superpixelsize))+0.5;
+  const int STEP = max(1, int(sqrt(double(superpixelsize))+0.5));
   //------------------------------------------------
   vector<double> kseedsl(0);
   vector<double> kseedsa(0);
@@ -1399,7 +1421,7 @@ void SLIC::DoSuperpixelSegmentation_ForGivenSuperpixelSize(
   int sz = m_width*m_height;
   //klabels.resize( sz, -1 );
   //--------------------------------------------------
-  klabels = new int[sz];
+  if(0 == klabels) klabels = new int[sz];         // allocate only if the caller did not pass a buffer (otherwise the caller's buffer is lost)
   for( int s = 0; s < sz; s++ ) klabels[s] = -1;
   //--------------------------------------------------
   if(1)//LAB, the default option
@@ -1426,7 +1448,7 @@ void SLIC::DoSuperpixelSegmentation_ForGivenSuperpixelSize(
   numlabels = kseedsl.size();
 
   int* nlabels = new int[sz];
-  EnforceLabelConnectivity(klabels, m_width, m_height, nlabels, numlabels, double(sz)/double(STEP*STEP));
+  EnforceLabelConnectivity(klabels, m_width, m_height, nlabels, numlabels, max(1, int(double(sz)/double(STEP*STEP))));      // at least 1, because the function divides by this number
   {for(int i = 0; i < sz; i++ ) klabels[i] = nlabels[i];}
   if(nlabels) delete [] nlabels;
 }
