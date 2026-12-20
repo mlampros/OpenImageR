@@ -286,39 +286,36 @@ namespace oimageR {
       }
 
 
-      // resize an image using nearest neighbor   [ matrix ]
+      // index of the input pixel that contains the centre of each output pixel : floor((i + 0.5) * size_in / size_out)
+      // it is computed with integers, so that there is no rounding and the index is always less than 'size_in'
       //
-      // modification of http://stackoverflow.com/questions/1550878/nearest-neighbor-interpolation-algorithm-in-matlab
+
+      arma::uvec nearest_index(arma::uword size_in, arma::uword size_out) {
+
+        arma::uvec out(size_out);
+
+        for (arma::uword i = 0; i < size_out; i++) {
+
+          out(i) = static_cast<arma::uword>(((2ULL * i + 1ULL) * size_in) / (2ULL * size_out));
+        }
+
+        return(out);
+      }
+
+
+      // resize an image using nearest neighbor   [ matrix ]
       //
 
       arma::mat resize_nearest_rcpp(arma::mat image, double width, double height) {
 
-        double scale_rows = width/image.n_rows;
-        double scale_cols = height/image.n_cols;
+        // this function runs in OpenMP threads, therefore it must not call R ( Rcpp::warning, Rcpp::stop )
 
-        int new_row_size = floor(scale_rows * image.n_rows);
-        int new_col_size = floor(scale_cols * image.n_cols);
-
-        if (new_row_size != width) {
-          std::string warn_message = "When resizing the 'width' becomes " + std::to_string(new_row_size) + " therefore we have to adjust it to the input width parameter of " + std::to_string(width) + " !";
-          new_row_size = ((new_row_size != width) ? (width) : new_row_size);
-          Rcpp::warning(warn_message);
+        if (image.is_empty() || !(width >= 1.0 && height >= 1.0)) {
+          throw std::invalid_argument("the image must not be empty and the new width and height have to be at least 1");
         }
 
-        if (new_col_size != height) {
-          std::string warn_message = "When resizing the 'height' becomes " + std::to_string(new_col_size) + " therefore we have to adjust it to the input height parameter of " + std::to_string(height) + " !";
-          new_col_size = ((new_col_size != height) ? (height) : new_col_size);
-          Rcpp::warning(warn_message);
-        }
-
-        arma::uvec row_index = arma::conv_to< arma::uvec >::from(floor(((seq_rcpp(new_row_size) - 0.5) / scale_rows ) + 0.5));
-        arma::uvec col_index = arma::conv_to< arma::uvec >::from(floor(((seq_rcpp(new_col_size) - 0.5) / scale_cols ) + 0.5));
-
-        double row_index_max = row_index.max();
-        double col_index_max = col_index.max();
-
-        row_index.transform( [row_index_max](double val) { return (val == row_index_max) ? (row_index_max - 1) : val;} );     // if row_index greater than the maximum row-index subtract 1 from row-index
-        col_index.transform( [col_index_max](double val) { return (val == col_index_max) ? (col_index_max - 1) : val;} );      // if col_index greater than the maximum col-index subtract 1 from col-index
+        arma::uvec row_index = nearest_index(image.n_rows, static_cast<arma::uword>(width));
+        arma::uvec col_index = nearest_index(image.n_cols, static_cast<arma::uword>(height));
 
         arma::mat tmp_im = image(row_index, col_index);
 
@@ -2454,7 +2451,7 @@ namespace oimageR {
       }
 
 
-      // convert binary to hexadecimal
+      // convert binary to hexadecimal    [ two characters for every 8 bits, the missing bits of the last group are 0 ]
       //
 
       std::string binary_to_hex(arma::mat x) {
@@ -2471,7 +2468,7 @@ namespace oimageR {
             h += std::pow(2.0, static_cast<double>(UtilF.mod(i,8)));     // static_cast, so that pow(..) works
           }
 
-          if (UtilF.mod(i,8) == 7) {
+          if (UtilF.mod(i,8) == 7 || i + 1 == VEC.n_elem) {
 
             std::stringstream sstream;
 
@@ -2819,6 +2816,87 @@ namespace oimageR {
 
 
 
+      // check the sizes before the images are hashed in parallel, 'rows' and 'cols' are the dimensions of a single image
+      //
+
+      void check_hash_size(double rows, double cols, int hash_size, int highfreq_factor, int method) {
+
+        if (method > 3 || method < 1) Rcpp::stop("method should be 1,2 or 3");
+
+        if (hash_size < 1) Rcpp::stop("the hash_size should be at least 1");
+
+        if (method == 1) {
+
+          if (highfreq_factor < 1) Rcpp::stop("the highfreq_factor should be at least 1");
+
+          double img_size = static_cast<double>(hash_size) * highfreq_factor;
+
+          if (rows < img_size || cols < img_size) Rcpp::stop("the value of hash_size leads to dimensions greater than the dimensions of the initial image. Hashing an image is meant for down-sampling");
+        }
+
+        if (method == 2 && (hash_size >= rows || hash_size >= cols)) Rcpp::stop("the hash size should be less than the original dimensions of the image");
+
+        if (method == 3 && (hash_size >= rows - 1 || hash_size >= cols - 1)) Rcpp::stop("the hash size should be less than the (original dimensions - 1) of the image");
+      }
+
+
+      // each row of the matrix x is an image with new_width * new_height pixels
+      //
+
+      void check_image_size(arma::mat& x, int new_width, int new_height) {
+
+        if (new_width < 1 || new_height < 1 || static_cast<double>(new_width) * new_height != static_cast<double>(x.n_cols)) {
+
+          Rcpp::stop("new_width times new_height should be equal to the columns of the matrix x");
+        }
+      }
+
+
+      // call 'hash_one(i)' for each image in parallel. An exception must not leave the parallel region (it would end the R session),
+      // therefore keep the one of the first image and raise it after the loop. 'hash_one' must not call R.
+      //
+
+      template <typename Func>
+      void for_each_image(unsigned int num_images, int threads, Func hash_one) {
+
+        #ifdef _OPENMP
+        omp_set_num_threads(threads);
+        #endif
+
+        unsigned int failed_image = num_images;
+        std::string message;
+
+        #ifdef _OPENMP
+        #pragma omp parallel for schedule(static) shared(failed_image, message, hash_one)
+        #endif
+        for (unsigned int i = 0; i < num_images; i++) {
+
+          try {
+
+            hash_one(i);
+          }
+          catch (const std::exception& e) {
+
+            #ifdef _OPENMP
+            #pragma omp critical(oimageR_hash_error)
+            #endif
+            {
+              if (i < failed_image) {
+
+                failed_image = i;
+                message = e.what();
+              }
+            }
+          }
+        }
+
+        if (failed_image < num_images) {
+
+          Rcpp::stop("the hash of image " + std::to_string(failed_image + 1) + " can not be computed: " + message);
+        }
+      }
+
+
       // secondary function for 'hash_image'
       //
 
@@ -2850,47 +2928,17 @@ namespace oimageR {
 
       arma::mat hash_image(arma::mat& x, int new_width, int new_height, std::string& resize_method, int hash_size = 8, int highfreq_factor = 4, int method = 1, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
-        if (method > 3 || method < 1) Rcpp::stop("method should be 1,2 or 3");
-
-        unsigned int wid_heig = new_width * new_height;
-
-        if (wid_heig > x.row(0).n_elem) Rcpp::stop("new_width times new_height should be equal to the columns of the matrix x");
-
-        unsigned int uns_hash_siz = hash_size;
-
-        if (method == 1 && (new_width < hash_size * highfreq_factor || new_height < hash_size * highfreq_factor)) {
-
-          Rcpp::stop("the value of hash_size leads to dimensions greater than the dimensions of the initial image. Hashing an image is meant for down-sampling");}
-
-        if (method == 2 && (uns_hash_siz >= x.n_rows || uns_hash_siz >= x.n_cols)) { Rcpp::stop("the hash size should be less than the original dimensions of the image");}
-
-        if (method == 3 && (uns_hash_siz >= x.n_rows - 1 || uns_hash_siz >= x.n_cols - 1)) { Rcpp::stop("the hash size should be less than the (original dimensions - 1) of the image"); }
+        check_image_size(x, new_width, new_height);
+        check_hash_size(new_width, new_height, hash_size, highfreq_factor, method);
 
         int tmp_cols_h = std::pow(static_cast<double>(hash_size), 2.0);    // static_cast to make pow(..) work AND int conversion, so that n_cols is an integer
 
         arma::mat out(x.n_rows, tmp_cols_h, arma::fill::zeros);
 
-        unsigned int i,k;
+        for_each_image(x.n_rows, threads, [&](unsigned int i) {
 
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(x, new_height, new_width, method, resize_method, highfreq_factor, hash_size, out) private(i,k)
-        #endif
-        for (i = 0; i < x.n_rows; i++) {
-
-          arma::rowvec tmp_vec = inner_hash_im(x, i, new_width, new_height, method, hash_size, highfreq_factor, resize_method);
-
-          for (k = 0; k < tmp_vec.n_elem; k++) {
-
-            #ifdef _OPENMP
-            #pragma omp atomic write
-            #endif
-            out(i,k) = tmp_vec(k);
-          }
-        }
+          out.row(i) = inner_hash_im(x, i, new_width, new_height, method, hash_size, highfreq_factor, resize_method);
+        });
 
         return(out);
       }
@@ -2925,45 +2973,16 @@ namespace oimageR {
 
       arma::mat hash_image_cube(arma::cube& x, std::string& resize_method, int hash_size = 8, int highfreq_factor = 4, int method = 1, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
-        if (method > 3 || method < 1) Rcpp::stop("method should be 1,2 or 3");
-
-        unsigned int uns_hash_siz = hash_size;
-
-        unsigned int uns_hash_freq = hash_size * highfreq_factor;
-
-        if (method == 1 && (x.n_rows < uns_hash_freq || x.n_cols < uns_hash_freq)) {
-
-          Rcpp::stop("the value of hash_size leads to dimensions greater than the dimensions of the initial image. Hashing an image is meant for down-sampling");}
-
-        if (method == 2 && (uns_hash_siz >= x.n_rows || uns_hash_siz >= x.n_cols)) { Rcpp::stop("the hash size should be less than the original dimensions of the image");}
-
-        if (method == 3 && (uns_hash_siz >= x.n_rows - 1 || uns_hash_siz >= x.n_cols - 1)) { Rcpp::stop("the hash size should be less than the (original dimensions - 1) of the image");}
+        check_hash_size(x.n_rows, x.n_cols, hash_size, highfreq_factor, method);
 
         int tmp_cols_h = std::pow(static_cast<double>(hash_size), 2.0);    // static_cast to make pow(..) work AND int conversion, so that n_cols is an integer
 
         arma::mat out(x.n_slices, tmp_cols_h, arma::fill::zeros);
 
-        unsigned int i,k;
+        for_each_image(x.n_slices, threads, [&](unsigned int i) {
 
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(x, method, resize_method, highfreq_factor, hash_size, out) private(i,k)
-        #endif
-        for (i = 0; i < x.n_slices; i++) {
-
-          arma::rowvec tmp_vec = inner_hash_im_cube(x, i, method, hash_size, highfreq_factor, resize_method);
-
-          for (k = 0; k < tmp_vec.n_elem; k++) {
-
-            #ifdef _OPENMP
-            #pragma omp atomic write
-            #endif
-            out(i,k) = tmp_vec(k);
-          }
-        }
+          out.row(i) = inner_hash_im_cube(x, i, method, hash_size, highfreq_factor, resize_method);
+        });
 
         return(out);
       }
@@ -3026,44 +3045,15 @@ namespace oimageR {
 
       std::vector<std::string> hash_image_hex(arma::mat& x, int new_width, int new_height, std::string& resize_method, int hash_size = 8, int highfreq_factor = 4, int method = 1, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
-        if (method > 3 || method < 1) Rcpp::stop("method should be 1,2 or 3");
-
-        unsigned int new_hei_weig = new_width * new_height;
-
-        unsigned int uns_hash_siz = hash_size;
-
-        if (new_hei_weig > x.row(0).n_elem) Rcpp::stop("new_width times new_height should be equal to the columns of the matrix x");
-
-        if (method == 1 && (new_width < hash_size * highfreq_factor || new_height < hash_size * highfreq_factor)) {
-
-          Rcpp::stop("the value of hash_size leads to dimensions greater than the dimensions of the initial image. Hashing an image is meant for down-sampling");}
-
-        if (method == 2 && (uns_hash_siz >= x.n_rows || uns_hash_siz >= x.n_cols)) Rcpp::stop("the hash size should be less than the original dimensions of the image");
-
-        if (method == 3 && (uns_hash_siz >= x.n_rows - 1 || uns_hash_siz >= x.n_cols - 1)) Rcpp::stop("the hash size should be less than the (original dimensions - 1) of the image");
+        check_image_size(x, new_width, new_height);
+        check_hash_size(new_width, new_height, hash_size, highfreq_factor, method);
 
         std::vector<std::string> out(x.n_rows);
 
-        unsigned int i;
+        for_each_image(x.n_rows, threads, [&](unsigned int i) {
 
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(x, new_height, new_width, method, resize_method, highfreq_factor, hash_size, out) private(i)
-        #endif
-        for (i = 0; i < x.n_rows; i++) {
-
-          #ifdef _OPENMP
-          #pragma omp critical
-          #endif
-          {
-            std::string tmp_str = inner_hash_im_hex(x, i, new_width, new_height, resize_method, hash_size, highfreq_factor, method);
-
-            out[i] = tmp_str;
-          }
-        }
+          out[i] = inner_hash_im_hex(x, i, new_width, new_height, resize_method, hash_size, highfreq_factor, method);
+        });
 
         return(out);
       }
@@ -3101,42 +3091,14 @@ namespace oimageR {
 
       std::vector<std::string> hash_image_cube_hex(arma::cube& x, std::string& resize_method, int hash_size = 8, int highfreq_factor = 4, int method = 1, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
-        if (method > 3 || method < 1) Rcpp::stop("method should be 1,2 or 3");
-
-        unsigned int uns_hash_siz = hash_size;
-
-        unsigned int uns_hash_freq = hash_size * highfreq_factor;
-
-        if (method == 1 && (x.n_rows < uns_hash_freq || x.n_cols < uns_hash_freq)) {
-
-          Rcpp::stop("the value of hash_size leads to dimensions greater than the dimensions of the initial image. Hashing an image is meant for down-sampling");}
-
-        if (method == 2 && (uns_hash_siz >= x.n_rows || uns_hash_siz >= x.n_cols)) Rcpp::stop("the hash size should be less than the original dimensions of the image");
-
-        if (method == 3 && (uns_hash_siz >= x.n_rows - 1 || uns_hash_siz >= x.n_cols - 1)) Rcpp::stop("the hash size should be less than the (original dimensions - 1) of the image");
+        check_hash_size(x.n_rows, x.n_cols, hash_size, highfreq_factor, method);
 
         std::vector<std::string> out(x.n_slices);
 
-        unsigned int i;
+        for_each_image(x.n_slices, threads, [&](unsigned int i) {
 
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(x, method, resize_method, highfreq_factor, hash_size, out) private(i)
-        #endif
-        for (i = 0; i < x.n_slices; i++) {
-
-          #ifdef _OPENMP
-          #pragma omp critical
-          #endif
-          {
-            std::string tmp_str = inner_hash_im_cube_hex(x, i, resize_method, hash_size, highfreq_factor, method);
-
-            out[i] = tmp_str;
-          }
-        }
+          out[i] = inner_hash_im_cube_hex(x, i, resize_method, hash_size, highfreq_factor, method);
+        });
 
         return(out);
       }

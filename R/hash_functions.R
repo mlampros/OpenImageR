@@ -8,7 +8,7 @@
 #' @param hash_size an integer specifying the hash size (should be less than number of rows or columns of the gray_image)
 #' @param MODE one of 'hash' (returns the hash of the image), 'binary' (returns binary identifier of the image)
 #' @param resize corresponds to one of 'nearest', 'bilinear' (resizing method)
-#' @return either a hash-string or a binary vector
+#' @return either a hash-string or a binary vector. The hash-string has two hexadecimal characters for every 8 bits of the binary vector (the missing bits of the last group are 0)
 #' @details
 #' The function is a modification of the 'average_hash' function of the imagehash package [ please consult the COPYRIGHT file ]. The average hash works
 #' in the following way : 1st convert to grayscale, 2nd, reduce the size of an image (for instance to an 8x8 image, to further simplify
@@ -57,7 +57,7 @@ average_hash = function(gray_image, hash_size = 8, MODE = 'hash', resize = 'near
 #' @param highfreq_factor an integer specyfing the highfrequency factor (hash_size * highfreq_factor should be less than number of rows or columns of the gray_image)
 #' @param MODE one of 'hash' (returns the hash of the image), 'binary' (returns binary identifier of the image)
 #' @param resize corresponds to one of 'nearest', 'bilinear' (resizing method)
-#' @return either a hash-string or a binary vector
+#' @return either a hash-string or a binary vector. The hash-string has two hexadecimal characters for every 8 bits of the binary vector (the missing bits of the last group are 0)
 #' @details
 #' The function is a modification of the 'phash' function of the imagehash package [ please consult the COPYRIGHT file ]. The phash algorithm
 #' extends the average_hash by using the discrete cosine transform.
@@ -103,7 +103,7 @@ phash = function(gray_image, hash_size = 8, highfreq_factor = 4, MODE = 'hash', 
 #' @param hash_size an integer specifying the hash size (should be less than number of rows or columns of the gray_image)
 #' @param MODE one of 'hash' (returns the hash of the image), 'binary' (returns binary identifier of the image)
 #' @param resize corresponds to one of 'nearest', 'bilinear'
-#' @return either a hash-string or a binary vector
+#' @return either a hash-string or a binary vector. The hash-string has two hexadecimal characters for every 8 bits of the binary vector (the missing bits of the last group are 0)
 #' @details
 #' The function is a modification of the 'dhash' function of the imagehash package [ please consult the COPYRIGHT file ]. In comparison to
 #' average_hash and phash, the dhash algorithm takes into consideration the difference between adjacent pixels.
@@ -194,8 +194,8 @@ switch_hashing = function(object, width, height, hash_size, highfreq_factor, met
 #' This function takes either a matrix, array or a folder and returns either the binary hash features or the hashes (as a character vector)
 #'
 #' @param object a matrix, a data frame, a 3-dimensional array  (where the third dimension is equal to 3) or a path to a folder of files (images)
-#' @param rows a number specifying the number of rows of the matrix
-#' @param columns a number specifying the number of columns of the matrix
+#' @param rows a number specifying the number of rows of each image (if the object is a matrix or a data frame then rows times columns must be equal to its number of columns)
+#' @param columns a number specifying the number of columns of each image
 #' @param hash_size an integer specifying the hash size.  IF method = 'phash' : the hash_size * highfreq_factor should be less than number of rows or columns of the gray_image.
 #' IF method = 'dhash' or 'average_hash' :  the hash_size should be less than number of rows or columns of the gray_image
 #' @param highfreq_factor an integer specyfing the highfrequency factor (IF method = 'phash' : the hash_size * highfreq_factor should be less than number of rows or columns of the gray_image)
