@@ -244,8 +244,7 @@ private:
   arma::cube CUBE_LAB;
 };
 
-#endif // !defined(_SLIC_H_INCLUDED_)
-
+// the functions below are 'inline' and inside of the include guard, so that more than one source file of a package can include this header
 
 //##############################################################################################################################################################################################################################
 //##############################################################################################################################################################################################################################
@@ -261,7 +260,7 @@ private:
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-SLIC::SLIC()
+inline SLIC::SLIC()
 {
   m_lvec = NULL;
   m_avec = NULL;
@@ -272,7 +271,7 @@ SLIC::SLIC()
   m_bvecvec = NULL;
 }
 
-SLIC::~SLIC()
+inline SLIC::~SLIC()
 {
   if(m_lvec) delete [] m_lvec;
   if(m_avec) delete [] m_avec;
@@ -297,7 +296,7 @@ SLIC::~SLIC()
 }
 
 
-arma::cube SLIC::return_lab() {
+inline arma::cube SLIC::return_lab() {
 
   return CUBE_LAB;
 }
@@ -307,7 +306,7 @@ arma::cube SLIC::return_lab() {
 ///
 /// sRGB (D65 illuninant assumption) to XYZ conversion
 //==============================================================================
-void SLIC::RGB2XYZ(
+inline void SLIC::RGB2XYZ(
     const int&		sR,
     const int&		sG,
     const int&		sB,
@@ -336,7 +335,7 @@ void SLIC::RGB2XYZ(
 //===========================================================================
 ///	RGB2LAB
 //===========================================================================
-void SLIC::RGB2LAB(const int& sR, const int& sG, const int& sB, double& lval, double& aval, double& bval)
+inline void SLIC::RGB2LAB(const int& sR, const int& sG, const int& sB, double& lval, double& aval, double& bval)
 {
   //------------------------
   // sRGB to XYZ conversion
@@ -376,7 +375,7 @@ void SLIC::RGB2LAB(const int& sR, const int& sG, const int& sB, double& lval, do
 ///
 ///	For whole image: overlaoded floating point version
 //===========================================================================
-void SLIC::DoRGBtoLABConversion(
+inline void SLIC::DoRGBtoLABConversion(
     const unsigned int*&		ubuff,
     double*&					lvec,
     double*&					avec,
@@ -419,7 +418,7 @@ void SLIC::DoRGBtoLABConversion(
 ///
 /// For whole volume
 //===========================================================================
-void SLIC::DoRGBtoLABConversion(
+inline void SLIC::DoRGBtoLABConversion(
     unsigned int**&		ubuff,
     double**&					lvec,
     double**&					avec,
@@ -445,7 +444,7 @@ void SLIC::DoRGBtoLABConversion(
 /// Internal contour drawing option exists. One only needs to comment the if
 /// statement inside the loop that looks at neighbourhood.
 //=================================================================================
-void SLIC::DrawContoursAroundSegments(
+inline void SLIC::DrawContoursAroundSegments(
     unsigned int*&			ubuff,
     int*&					labels,
     const int&				width,
@@ -549,7 +548,7 @@ void SLIC::DrawContoursAroundSegments(
 //==============================================================================
 ///	DetectLabEdges
 //==============================================================================
-void SLIC::DetectLabEdges(
+inline void SLIC::DetectLabEdges(
     const double*				lvec,
     const double*				avec,
     const double*				bvec,
@@ -583,7 +582,7 @@ void SLIC::DetectLabEdges(
 //===========================================================================
 ///	PerturbSeeds
 //===========================================================================
-void SLIC::PerturbSeeds(
+inline void SLIC::PerturbSeeds(
     vector<double>&				kseedsl,
     vector<double>&				kseedsa,
     vector<double>&				kseedsb,
@@ -634,7 +633,7 @@ void SLIC::PerturbSeeds(
 ///
 /// The k seed values are taken as uniform spatial pixel samples.
 //===========================================================================
-void SLIC::GetLABXYSeeds_ForGivenStepSize(
+inline void SLIC::GetLABXYSeeds_ForGivenStepSize(
     vector<double>&				kseedsl,
     vector<double>&				kseedsa,
     vector<double>&				kseedsb,
@@ -705,7 +704,7 @@ void SLIC::GetLABXYSeeds_ForGivenStepSize(
 ///
 /// The k seed values are taken as uniform spatial pixel samples.
 //===========================================================================
-void SLIC::GetKValues_LABXYZ(
+inline void SLIC::GetKValues_LABXYZ(
     vector<double>&				kseedsl,
     vector<double>&				kseedsa,
     vector<double>&				kseedsb,
@@ -773,7 +772,7 @@ void SLIC::GetKValues_LABXYZ(
 ///	Performs k mean segmentation. It is fast because it looks locally, not
 /// over the entire image.
 //===========================================================================
-void SLIC::PerformSuperpixelSLIC(
+inline void SLIC::PerformSuperpixelSLIC(
     vector<double>&				kseedsl,
     vector<double>&				kseedsa,
     vector<double>&				kseedsb,
@@ -924,7 +923,7 @@ void SLIC::PerformSuperpixelSLIC(
 ///	Performs k mean segmentation. It is fast because it searches locally, not
 /// over the entire image.
 //===========================================================================
-void SLIC::PerformSupervoxelSLIC(
+inline void SLIC::PerformSupervoxelSLIC(
     vector<double>&				kseedsl,
     vector<double>&				kseedsa,
     vector<double>&				kseedsb,
@@ -1065,7 +1064,7 @@ void SLIC::PerformSupervoxelSLIC(
 ///
 ///	Save labels in raster scan order.
 //===========================================================================
-void SLIC::SaveSuperpixelLabels(
+inline void SLIC::SaveSuperpixelLabels(
     int*&					labels,
     const int&					width,
     const int&					height,
@@ -1105,7 +1104,7 @@ void SLIC::SaveSuperpixelLabels(
 ///
 ///	Save labels in raster scan order.
 //===========================================================================
-void SLIC::SaveSupervoxelLabels(
+inline void SLIC::SaveSupervoxelLabels(
     const int**&				labels,
     const int&					width,
     const int&					height,
@@ -1150,7 +1149,7 @@ void SLIC::SaveSupervoxelLabels(
 ///		2. if a certain component is too small, assigning the previously found
 ///		    adjacent label to this component, and not incrementing the label.
 //===========================================================================
-void SLIC::EnforceLabelConnectivity(
+inline void SLIC::EnforceLabelConnectivity(
     const int*					labels,//input labels that need to be corrected to remove stray labels
     const int					width,
     const int					height,
@@ -1250,7 +1249,7 @@ void SLIC::EnforceLabelConnectivity(
 //===========================================================================
 ///	RelabelStraySupervoxels
 //===========================================================================
-void SLIC::EnforceSupervoxelLabelConnectivity(
+inline void SLIC::EnforceSupervoxelLabelConnectivity(
     int**&						labels,//input - previous labels, output - new labels
     const int&					width,
     const int&					height,
@@ -1397,7 +1396,7 @@ void SLIC::EnforceSupervoxelLabelConnectivity(
 ///
 /// The labels can be saved if needed using SaveSuperpixelLabels()
 //===========================================================================
-void SLIC::DoSuperpixelSegmentation_ForGivenSuperpixelSize(
+inline void SLIC::DoSuperpixelSegmentation_ForGivenSuperpixelSize(
     const unsigned int*         ubuff,
     const int					width,
     const int					height,
@@ -1473,7 +1472,7 @@ void SLIC::DoSuperpixelSegmentation_ForGivenSuperpixelSize(
 ///
 /// The labels can be saved if needed using SaveSuperpixelLabels()
 //===========================================================================
-void SLIC::DoSuperpixelSegmentation_ForGivenNumberOfSuperpixels(
+inline void SLIC::DoSuperpixelSegmentation_ForGivenNumberOfSuperpixels(
     const unsigned int*                             ubuff,
     const int					width,
     const int					height,
@@ -1514,7 +1513,7 @@ void SLIC::DoSuperpixelSegmentation_ForGivenNumberOfSuperpixels(
 /// value of 20.0 would give good results. A greater value will make the
 /// supervoxels more compact while a smaller value would make them more uneven.
 //===========================================================================
-void SLIC::DoSupervoxelSegmentation(
+inline void SLIC::DoSupervoxelSegmentation(
     unsigned int**&				ubuffvec,
     const int&					width,
     const int&					height,
@@ -1565,4 +1564,6 @@ void SLIC::DoSupervoxelSegmentation(
 
   EnforceSupervoxelLabelConnectivity(klabels, width, height, depth, numlabels, STEP);
 }
+
+#endif // !defined(_SLIC_H_INCLUDED_)
 

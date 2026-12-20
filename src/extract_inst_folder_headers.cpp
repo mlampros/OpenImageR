@@ -718,7 +718,13 @@ arma::cube rgbtolab(arma::cube rgb) {
 
   arma::cube res(rgb.n_rows, rgb.n_cols, rgb.n_slices);
 
-  int i; int sR, sG, sB;
+  double max_value = -arma::datum::inf;                       // not rgb.max(), because missing values have to be ignored
+  for (arma::uword k = 0; k < rgb.n_elem; k++) {
+    if (rgb[k] > max_value) max_value = rgb[k];
+  }
+  const double white = (max_value <= 1.0) ? 1.0 : 255.0;      // the pixel values are either between 0 and 1 or between 0 and 255
+
+  int i;
   double R,G,B;
   double X,Y,Z;
   double r, g, b;
@@ -737,10 +743,9 @@ arma::cube rgbtolab(arma::cube rgb) {
   for(i = 0; i < ROWS; i++) {
     for (int j = 0; j < COLS; j++) {
 
-      sR = rgb.slice(0)(i,j); sG = rgb.slice(1)(i,j); sB = rgb.slice(2)(i,j);
-      R = sR/255.0;
-      G = sG/255.0;
-      B = sB/255.0;
+      R = rgb(i,j,0)/white;
+      G = rgb(i,j,1)/white;
+      B = rgb(i,j,2)/white;
 
       if(R <= 0.04045)	r = R/12.92;
       else				r = pow((R+0.055)/1.055,2.4);
@@ -851,16 +856,20 @@ Rcpp::List LOAD_data(std::string write_slic, std::string type = "2d") {    // ty
   Rcpp::List out;
   arma::cube im3d;
   arma::mat im2d;
+  bool loaded = false;
   if (type == "2d") {
-    im2d.load(write_slic);
+    loaded = im2d.load(write_slic);
     out.push_back(im2d);
   }
   else if (type == "3d") {
-    im3d.load(write_slic);
+    loaded = im3d.load(write_slic);
     out.push_back(im3d);
   }
   else {
     Rcpp::stop("The 'type' parameter can be either '2d' or '3d'!");
+  }
+  if (!loaded) {
+    Rcpp::stop("The file '" + write_slic + "' does not exist or does not include data of type '" + type + "'!");
   }
 
   return out;

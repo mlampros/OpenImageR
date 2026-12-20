@@ -79,7 +79,8 @@ superpixels = function(input_image, method = "slic", superpixel = 200, compactne
 #' @details
 #'
 #' If the \emph{non_overlapping_superpixels} parameter is set to \emph{FALSE} then : the \emph{superpixel_bbox} function returns the bounding box for the labels of the \emph{superpixels} function. The
-#' output is a matrix which contains the min and max indices of the x-y-coordinates and the corresponding unique superpixel labels.
+#' output is a matrix which contains the min and max indices of the x-y-coordinates and the corresponding unique superpixel labels. The labels can be any numbers (for instance those of a cropped label matrix), each row
+#' of the output is one label in increasing order.
 #'
 #' If the \emph{non_overlapping_superpixels} parameter is set to \emph{TRUE} then : the \emph{superpixel_bbox} function returns besides the previously explained matrix also the overlapping indices for each
 #' superpixel. These indices can be used to overwrite pixels with a specific value (say 0.0), which might appear in two superpixels simultaneously. This feature might be useful in case a user
@@ -175,7 +176,7 @@ superpixel_bbox = function(superpixel_labels, non_overlapping_superpixels = FALS
 #'
 #'
 #' @param superpixel_labels a matrix. The \emph{superpixel_labels} parameter corresponds to the output \emph{labels} of the \emph{superpixels} function
-#' @param superpixel_subset a numeric or integer vector specifying the subset of superpixel segments.
+#' @param superpixel_subset a numeric or integer vector specifying the subset of superpixel segments. Labels that do not exist are ignored with a warning, and it is an error if none of them exists
 #' @details
 #' This function should be utilized to return the bounding box for a subset of superpixel segments. To compute the bounding box for all superpixels use the \emph{superpixel_bbox} function.
 #' @export
@@ -336,10 +337,12 @@ load_binary = function(path, type) {
 #' Conversion of RGB to Lab colour type
 #'
 #'
-#' @param input_data a 3-dimensional array (RGB image) where the third dimension is equal to 3
+#' @param input_data a 3-dimensional array (RGB image) where the third dimension is equal to 3. The pixel values should be in the range 0 to 255 or in the range 0 to 1
 #' @export
 #' @details
 #' Meaning: RGB (Red-Green-Blue) to LAB (Lightness, A-colour-dimension, B-colour-dimension) colour conversion
+#'
+#' If the maximum of the image is at most 1, then the range of the pixel values is taken as 0 to 1, otherwise as 0 to 255. The lightness is between 0 (black) and 100 (white). A pixel with a missing value is missing in all 3 output channels.
 #' @references
 #' https://www.epfl.ch/labs/ivrl/research/snic-superpixels/
 #' @examples
@@ -354,8 +357,7 @@ load_binary = function(path, type) {
 
 RGB_to_Lab = function(input_data) {
 
-  if (is.na(dim(input_data)[3])) stop("The 'input_data' parameter should be a 3-dimensional data object where the third dimension is equal to 3", call. = F)
-  if (length(dim(input_data)) > 3) stop("The 'input_data' parameter should be a 3-dimensional data object where the third dimension is equal to 3", call. = F)
+  if (length(dim(input_data)) != 3 || dim(input_data)[3] != 3) stop("The 'input_data' parameter should be a 3-dimensional data object where the third dimension is equal to 3", call. = F)
   return(rgbtolab(input_data))
 }
 

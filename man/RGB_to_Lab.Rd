@@ -7,13 +7,15 @@
 RGB_to_Lab(input_data)
 }
 \arguments{
-\item{input_data}{a 3-dimensional array (RGB image) where the third dimension is equal to 3}
+\item{input_data}{a 3-dimensional array (RGB image) where the third dimension is equal to 3. The pixel values should be in the range 0 to 255 or in the range 0 to 1}
 }
 \description{
 Conversion of RGB to Lab colour type
 }
 \details{
 Meaning: RGB (Red-Green-Blue) to LAB (Lightness, A-colour-dimension, B-colour-dimension) colour conversion
+
+If the maximum of the image is at most 1, then the range of the pixel values is taken as 0 to 1, otherwise as 0 to 255. The lightness is between 0 (black) and 100 (white). A pixel with a missing value is missing in all 3 output channels.
 }
 \examples{
 

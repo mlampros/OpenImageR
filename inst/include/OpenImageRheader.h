@@ -449,6 +449,49 @@ namespace oimageR {
 
 
 
+      // minimum row, maximum row, minimum column and maximum column (the rows of the output) of each label (the columns of the output)
+      // in one pass over the pixels. The 'labels' must be sorted, unique and without missing values. Pixels with another label are
+      // ignored, and a label without pixels has a maximum of -1
+      //
+
+      arma::Mat<int> label_boxes(const arma::mat& spix_labels, const std::vector<double>& labels) {
+
+        int ROWS = spix_labels.n_rows;
+        int COLS = spix_labels.n_cols;
+
+        arma::Mat<int> boxes(4, labels.size());
+        boxes.row(0).fill(ROWS);
+        boxes.row(1).fill(-1);
+        boxes.row(2).fill(COLS);
+        boxes.row(3).fill(-1);
+
+        for (int j = 0; j < COLS; j++) {
+
+          const double* col = spix_labels.colptr(j);
+          int i = 0;
+
+          while (i < ROWS) {
+
+            int start = i;                                               // the pixels from 'start' to 'i - 1' have the same label
+            double label = col[i];
+            i++;
+            while (i < ROWS && col[i] == label) i++;
+
+            std::vector<double>::const_iterator it = std::lower_bound(labels.begin(), labels.end(), label);
+            if (it == labels.end() || *it != label) continue;
+
+            int* box = boxes.colptr(it - labels.begin());
+            box[0] = std::min(box[0], start);
+            box[1] = std::max(box[1], i - 1);
+            box[2] = std::min(box[2], j);
+            box[3] = j;                                                  // the columns are visited in increasing order
+          }
+        }
+
+        return boxes;
+      }
+
+
       // bounding box for the superpixels
       // similar to 'regionprops' in python : https://stackoverflow.com/a/40228346/8302386  [ if 'non_overlapping_superpixels' is set to false ]
       //
@@ -468,67 +511,69 @@ namespace oimageR {
           Rcpp::stop("The input matrix is empty!");
         }
 
-        arma::mat copy_labels;
+        const double* ptr = spix_labels.memptr();
+        std::vector<double> unq_labels;                                  // sorted unique labels ( any number, not only 0, 1, 2, ... )
 
-        if (non_overlapping_superpixels) {
-          copy_labels = spix_labels;
+        for (arma::uword i = 0; i < spix_labels.n_elem; i++) {
+
+          if (std::isnan(ptr[i])) {
+            Rcpp::stop("The input matrix includes missing values!");
+          }
+          if (i == 0 || ptr[i] != ptr[i-1]) {                            // neighboring pixels mostly have the same label, therefore there are only a few values to sort
+            unq_labels.push_back(ptr[i]);
+          }
         }
 
-        arma::mat unq_labels = arma::unique(spix_labels);
-        arma::mat res_mt(unq_labels.n_rows, 6, arma::fill::zeros);
+        std::sort(unq_labels.begin(), unq_labels.end());
+        unq_labels.erase(std::unique(unq_labels.begin(), unq_labels.end()), unq_labels.end());
+
+        arma::Mat<int> boxes = label_boxes(spix_labels, unq_labels);
+        arma::mat res_mt(unq_labels.size(), 7);
 
         Rcpp::List overlap_pixs;
+        arma::Mat<unsigned char> used_pixs;                              // 1 for the pixels of the previous bounding boxes
 
         if (non_overlapping_superpixels) {
-          overlap_pixs = Rcpp::List(unq_labels.n_rows);                  // declare and then initialize to a specific size an Rcpp-object, see : https://stackoverflow.com/a/30135123/8302386
+          overlap_pixs = Rcpp::List(unq_labels.size());                  // declare and then initialize to a specific size an Rcpp-object, see : https://stackoverflow.com/a/30135123/8302386
+          used_pixs.zeros(spix_labels.n_rows, spix_labels.n_cols);
         }
 
-        arma::mat idx_rows = meshgrid_y(spix_labels.n_rows, spix_labels.n_cols);
-        arma::mat idx_cols = meshgrid_x(spix_labels.n_rows, spix_labels.n_cols);
+        for (arma::uword i = 0; i < boxes.n_cols; i++) {                 // the min, max values will be saved in the same order as the unique labels
 
-        for (unsigned int i = 0; i < unq_labels.n_rows; i++) {
-
-          unsigned int tmp_unq_label = unq_labels[i];                   // the min, max values will be saved in the same order as the unique labels
-
-          arma::uvec idx = arma::find(spix_labels == tmp_unq_label);
-
-          arma::mat subset_r = idx_rows(idx);
-          arma::mat subset_c = idx_cols(idx);
-
-          int min_r = subset_r.min();
-          int max_r = subset_r.max();
-          int min_c = subset_c.min();
-          int max_c = subset_c.max();
+          int min_r = boxes(0,i);
+          int max_r = boxes(1,i);
+          int min_c = boxes(2,i);
+          int max_c = boxes(3,i);
           int dif_r = max_r - min_r + 1;          // add 1 because when extracting the bbox'es I want the boundaries included too [ 6 - 2 == 4 but to get 2 included I have to add 1 ]
           int dif_c = max_c - min_c + 1;          // add 1 because when extracting the bbox'es I want the boundaries included too
 
-          // std::cout << min_r << " - " << min_c << " - " << max_r << " - " << max_c  << std::endl;
-
-          arma::uvec cp_idx;
-
           if (non_overlapping_superpixels) {
 
-            arma::mat cp_mt = copy_labels.submat( min_r, min_c, max_r, max_c );
+            std::vector<arma::uword> cp_idx;                             // indices inside of the bounding box
+            arma::uword idx_box = 0;
 
-            if (cp_mt.has_nan()) {
+            for (int c = min_c; c <= max_c; c++) {
+              for (int r = min_r; r <= max_r; r++) {
 
-              cp_idx = arma::find_nonfinite(cp_mt);
+                if (used_pixs(r,c)) {
+                  cp_idx.push_back(idx_box);
+                }
+                used_pixs(r,c) = 1;
+                idx_box++;
+              }
             }
 
-            copy_labels.submat( min_r, min_c, max_r, max_c ).fill(arma::datum::nan);         // by default fill overlapping pixels with NA's
-
-            overlap_pixs[unq_labels[i]] = cp_idx;
+            overlap_pixs[i] = arma::uvec(cp_idx);
           }
 
-          res_mt(tmp_unq_label,0) = min_r;
-          res_mt(tmp_unq_label,1) = max_r;
-          res_mt(tmp_unq_label,2) = min_c;
-          res_mt(tmp_unq_label,3) = max_c;
-          res_mt(tmp_unq_label,4) = dif_r;
-          res_mt(tmp_unq_label,5) = dif_c;
+          res_mt(i,0) = min_r;
+          res_mt(i,1) = max_r;
+          res_mt(i,2) = min_c;
+          res_mt(i,3) = max_c;
+          res_mt(i,4) = dif_r;
+          res_mt(i,5) = dif_c;
+          res_mt(i,6) = unq_labels[i];
         }
-
-        res_mt = arma::join_horiz(res_mt, unq_labels);
 
         if (non_overlapping_superpixels) {
 
@@ -550,27 +595,50 @@ namespace oimageR {
           Rcpp::stop("The input matrix is empty!");
         }
 
-        arma::mat idx_rows = meshgrid_y(spix_labels.n_rows, spix_labels.n_cols);
-        arma::mat idx_cols = meshgrid_x(spix_labels.n_rows, spix_labels.n_cols);
+        std::vector<double> subset;
+        std::string missing_labels;
 
-        std::vector<int> all_idxs;
+        for (arma::uword i = 0; i < spix_labels_vec.n_elem; i++) {
 
-        for (unsigned int i = 0; i < spix_labels_vec.n_elem; i++) {
-
-          std::vector<int> idx = arma::conv_to<std::vector<int> >::from(arma::find(spix_labels == spix_labels_vec(i)));
-
-          all_idxs.insert(std::end(all_idxs), std::begin(idx), std::end(idx));
+          if (std::isnan(spix_labels_vec(i))) {                          // a missing value can not be sorted and is never equal to a label
+            missing_labels = " NA";
+          }
+          else {
+            subset.push_back(spix_labels_vec(i));
+          }
         }
 
-        arma::uvec all_idxs_ar = arma::conv_to<arma::uvec >::from(all_idxs);
+        std::sort(subset.begin(), subset.end());
+        subset.erase(std::unique(subset.begin(), subset.end()), subset.end());
 
-        arma::mat subset_r = idx_rows(all_idxs_ar);
-        arma::mat subset_c = idx_cols(all_idxs_ar);
+        arma::Mat<int> boxes = label_boxes(spix_labels, subset);
 
-        int min_r = subset_r.min();
-        int max_r = subset_r.max();
-        int min_c = subset_c.min();
-        int max_c = subset_c.max();
+        int min_r = spix_labels.n_rows;
+        int max_r = -1;
+        int min_c = spix_labels.n_cols;
+        int max_c = -1;
+
+        for (arma::uword i = 0; i < boxes.n_cols; i++) {
+
+          if (boxes(1,i) < 0) {                                          // there is no pixel with this label
+            std::ostringstream label;
+            label << " " << subset[i];
+            missing_labels += label.str();
+            continue;
+          }
+
+          min_r = std::min(min_r, boxes(0,i));
+          max_r = std::max(max_r, boxes(1,i));
+          min_c = std::min(min_c, boxes(2,i));
+          max_c = std::max(max_c, boxes(3,i));
+        }
+
+        if (max_r < 0) {
+          Rcpp::stop("None of the labels in 'superpixel_subset' exists in the input matrix!");
+        }
+        if (!missing_labels.empty()) {
+          Rcpp::warning("These labels of 'superpixel_subset' do not exist in the input matrix and are ignored:" + missing_labels);
+        }
 
         std::vector<int> res_out = { min_r, max_r, min_c, max_c, max_r - min_r + 1, max_c - min_c + 1 };
 

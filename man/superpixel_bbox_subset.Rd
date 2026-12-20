@@ -9,7 +9,7 @@ superpixel_bbox_subset(superpixel_labels, superpixel_subset)
 \arguments{
 \item{superpixel_labels}{a matrix. The \emph{superpixel_labels} parameter corresponds to the output \emph{labels} of the \emph{superpixels} function}
 
-\item{superpixel_subset}{a numeric or integer vector specifying the subset of superpixel segments.}
+\item{superpixel_subset}{a numeric or integer vector specifying the subset of superpixel segments. Labels that do not exist are ignored with a warning, and it is an error if none of them exists}
 }
 \description{
 Bounding box for a subset of superpixel labels

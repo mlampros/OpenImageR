@@ -23,6 +23,10 @@
 * The *"LoG"* method of the *'edge_detection()'* function now uses the *'range_gauss'* parameter. **Results can change** if *'range_gauss'* is not 2 (before, it was ignored). A gaussian filter whose weights are all equal, such as with a *'gaussian_dims'* of 1 or 2, now gives a clear error.
 * The *'NormalizeObject()'*, *'norm_matrix_range()'*, *'edge_detection()'* and *'imageShow()'* functions now work for images or colour channels with a single value: the normalized values are 0 (or the *'min_value'* of *'norm_matrix_range()'*) and no longer NaN. A missing pixel no longer gives an error in *'edge_detection()'*.
 * The *'RGB_to_HSV()'* function now returns a saturation of 0 (before, NaN) for black pixels, and gives an error if the image does not have 3 channels. The documentation now includes the formulas and the units.
+* I fixed the *'RGB_to_Lab()'* function. **Results can change**: an image with values from 0 to 1, as returned by *'readImage()'*, now gives the same colours as the image multiplied by 255 (before, all values were 0, except for pixels of exactly 1), decimals of images with values from 0 to 255 are no longer cut off, and a missing pixel is missing in the output. An array that does not have 3 channels now gives an error.
+* The *'superpixel_bbox()'* function now works for any labels, such as the labels of a cropped image or labels that start at 1 (before, they gave an error), and its time no longer grows with the number of labels. The *'superpixel_bbox_subset()'* function gives a clear error if none of the labels exists and a warning if only some of them exist. The bounding boxes do not change.
+* The *'load_binary()'* function now gives an error if the file does not exist or can not be read (before, it returned an empty matrix).
+* More than one C++ file of another package can now include the C++ headers of this package (before, the linker stopped with multiple definitions).
 
 
 ## OpenImageR 1.3.0

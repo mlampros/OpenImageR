@@ -16,7 +16,8 @@ Bounding box for the superpixel labels
 }
 \details{
 If the \emph{non_overlapping_superpixels} parameter is set to \emph{FALSE} then : the \emph{superpixel_bbox} function returns the bounding box for the labels of the \emph{superpixels} function. The
-output is a matrix which contains the min and max indices of the x-y-coordinates and the corresponding unique superpixel labels.
+output is a matrix which contains the min and max indices of the x-y-coordinates and the corresponding unique superpixel labels. The labels can be any numbers (for instance those of a cropped label matrix), each row
+of the output is one label in increasing order.
 
 If the \emph{non_overlapping_superpixels} parameter is set to \emph{TRUE} then : the \emph{superpixel_bbox} function returns besides the previously explained matrix also the overlapping indices for each
 superpixel. These indices can be used to overwrite pixels with a specific value (say 0.0), which might appear in two superpixels simultaneously. This feature might be useful in case a user
