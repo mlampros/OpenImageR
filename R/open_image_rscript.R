@@ -598,13 +598,15 @@ cropImage = function(image, new_width, new_height, type = 'equal_spaced') {
 #' Rotate an image by angle using the 'nearest' or 'bilinear' method
 #'
 #' @param image matrix, data frame or 3-dimensional array where the third dimension is equal to 3
-#' @param angle specifies the number of degrees
+#' @param angle specifies the number of degrees (between 0 and 360). The image is rotated counter-clockwise
 #' @param method a string specifying the interpolation method when rotating an image ( 'nearest', 'bilinear' )
-#' @param mode one of 'full', 'same' (same indicates that the ouput image will have the same dimensions with initial image)
+#' @param mode one of 'full', 'same' (same indicates that the ouput image will have the same dimensions with initial image, full that the output image is as big as necessary to include the whole rotated image)
 #' @param threads the number of cores to run in parallel
 #' @return depending on the input, either a matrix or an array
 #' @details
-#' This function rotates an image by a user-specified angle
+#' This function rotates an image counter-clockwise around its centre by a user-specified angle. The output pixels outside of the rotated image are 0.
+#'
+#' The \code{\link{rotateFixed}} function rotates in the opposite direction (clockwise): for an angle of 90, 180 or 270 degrees \emph{rotateImage(image, angle, mode = 'full')} is equal to \emph{rotateFixed(image, 360 - angle)}.
 #' @export
 #' @examples
 #'
@@ -653,10 +655,12 @@ rotateImage = function(image, angle, method = 'nearest', mode = 'same', threads 
 #' Rotate an image by 90, 180, 270 degrees
 #'
 #' @param image matrix, data frame or 3-dimensional array where the third dimension is equal to 3
-#' @param angle one of 90, 180 and 270 degrees
+#' @param angle one of 90, 180 and 270 degrees. The image is rotated clockwise
 #' @return depending on the input, either a matrix or an array
 #' @details
 #' This function is faster than the rotateImage function as it rotates an image for specific angles (90, 180 or 270 degrees).
+#'
+#' It rotates clockwise, whereas the \code{\link{rotateImage}} function rotates counter-clockwise.
 #' @export
 #' @examples
 #'

@@ -9,7 +9,7 @@ rotateFixed(image, angle)
 \arguments{
 \item{image}{matrix, data frame or 3-dimensional array where the third dimension is equal to 3}
 
-\item{angle}{one of 90, 180 and 270 degrees}
+\item{angle}{one of 90, 180 and 270 degrees. The image is rotated clockwise}
 }
 \value{
 depending on the input, either a matrix or an array
@@ -19,6 +19,8 @@ Rotate an image by 90, 180, 270 degrees
 }
 \details{
 This function is faster than the rotateImage function as it rotates an image for specific angles (90, 180 or 270 degrees).
+
+It rotates clockwise, whereas the \code{\link{rotateImage}} function rotates counter-clockwise.
 }
 \examples{
 

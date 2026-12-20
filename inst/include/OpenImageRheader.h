@@ -869,69 +869,53 @@ namespace oimageR {
       }
 
 
-      // secondary function for 'rotate_nearest_bilinear'        [  create sequence of values for rows and columns ( prespecified range ) ]
-      //
-
-      arma::uvec seq_rcpp_range(int start, int end) {
-
-        int rang = end - start;
-
-        arma::uvec out(rang + 1, arma::fill::zeros);
-
-        for (int i = 0; i < rang + 1; i++) {
-
-          out(i) = start + i;
-        }
-
-        return(out);
-      }
-
-
-
-      // inner function for 'rotate_nearest_bilinear'
+      // inner function for 'rotate_nearest_bilinear' : value of the output pixel (t, s) of a counter-clockwise rotation. The output has
+      // 'mm' rows and 'nn' columns, the image 'n' rows and 'm' columns, and the centres of both are at the same position
       //
 
       double inner_bilinear(int t, int s, arma::mat& image, std::string& method, int n, int m, int mm, int nn, double thet) {
 
-        double im_value = 0.0;
+        const double eps = 1e-9;                           // rounding errors of the positions
 
-        if (method == "nearest") {                          // http://stackoverflow.com/questions/1811372/how-to-rotate-image-by-nearest-neighbor-interpolation-using-matlab
+        double co = cos(thet);
+        double si = sin(thet);
 
-          int i = ((t - mm / 2.0) * cos(thet) + (s - nn / 2.0) * sin(thet) + n / 2.0);
-          int j = (-(t - mm / 2.0) * sin(thet) + (s - nn / 2.0) * cos(thet) + m / 2.0);
+        if (std::abs(co) < 1e-12) co = 0.0;                // exact positions for 90, 180, 270 and 360 degrees
+        if (std::abs(si) < 1e-12) si = 0.0;
 
-          if ( i > 0.0 && j > 0.0 && i < n && j < m) {
+        double y = t - (mm - 1) / 2.0;
+        double x = s - (nn - 1) / 2.0;
 
-            im_value = image(i,j);
-          }
+        double n0 = y * co + x * si + (n - 1) / 2.0;       // position in the image, whole numbers are pixel centres
+        double m0 = -y * si + x * co + (m - 1) / 2.0;
+
+        double i = floor(n0 + 0.5 + eps);                  // nearest pixel
+        double j = floor(m0 + 0.5 + eps);
+
+        if (!(i >= 0.0 && i < n && j >= 0.0 && j < m)) return 0.0;
+
+        if (method == "nearest" || co == 0.0 || si == 0.0) {         // a multiple of 90 degrees only moves the pixels
+
+          return image(i, j);
         }
 
-        if (method == "bilinear") {                        // http://www.itu.dk/people/vedrana/reports/IA_Report.pdf [ page 18, using distances rather than coefficients ]
+        n0 = std::min(std::max(n0, 0.0), n - 1.0);         // the outer half of a border pixel has the value of the border
+        m0 = std::min(std::max(m0, 0.0), m - 1.0);
 
-          double n0 = ((t - mm / 2.0) * cos(thet) + (s - nn / 2.0) * sin(thet) + n / 2.0);
-          double m0 = (-(t - mm / 2.0) * sin(thet) + (s - nn / 2.0) * cos(thet) + m / 2.0);
+        int n1 = floor(n0 + eps);
+        int m1 = floor(m0 + eps);
 
-          int n1 = floor(n0);
-          int n2 = ceil(n0);
+        double dn = n0 - n1;
+        double dm = m0 - m1;
 
-          if (n1 == n2) {
+        if (dn < eps) dn = 0.0;                            // a pixel without weight is not used ( it can be missing or outside of the image )
+        if (dm < eps) dm = 0.0;
 
-            n2 = n2 + 1;
-          }
+        double im_value = (1.0 - dn) * (1.0 - dm) * image(n1, m1);
 
-          int m1 = floor(m0);
-          int m2 = ceil(m0);
-
-          if (m1 == m2) {
-
-            m2 = m2 + 1;
-          }
-
-          if (n1 >= 0.0 && n2 < n && m1 >= 0.0 && m2 < m) {
-
-            im_value = ((n2 - n0 + m2 - m0) * image(n1,m1) + (n2 - n0 + m0 - m1) * image(n1,m2) + (n0 - n1 + m2 - m0) * image(n2,m1) + (n0 - n1 + m0 - m1) * image(n2,m1)) / 4.0;
-          }
-        }
+        if (dm > 0.0) im_value += (1.0 - dn) * dm * image(n1, m1 + 1);
+        if (dn > 0.0) im_value += dn * (1.0 - dm) * image(n1 + 1, m1);
+        if (dn > 0.0 && dm > 0.0) im_value += dn * dm * image(n1 + 1, m1 + 1);
 
         return im_value;
       }
@@ -950,12 +934,18 @@ namespace oimageR {
         int n = image.n_rows;
         int m = image.n_cols;
 
-        int mm = n * sqrt(2.0);
-        int nn = m * sqrt(2.0);
+        double thet = angle * arma::datum::pi / 180.0;
+
+        int mm = n;
+        int nn = m;
+
+        if (mode == "full") {                              // size of the rotated image ( rounded: the next row or column would be outside of the image )
+
+          mm = std::round(n * std::abs(cos(thet)) + m * std::abs(sin(thet)));
+          nn = std::round(n * std::abs(sin(thet)) + m * std::abs(cos(thet)));
+        }
 
         arma::mat im2(mm, nn, arma::fill::zeros);
-
-        double thet = angle * arma::datum::pi / 180.0;
 
         int t,s;
 
@@ -973,45 +963,6 @@ namespace oimageR {
             #endif
             im2(t,s) = tmp_val;
           }
-        }
-
-        if (mode == "same") {
-
-          // get index -- rows
-
-          int dif_rows = im2.n_rows - image.n_rows;
-
-          int rem_rows;
-          arma::uvec remov_rows;
-
-          if (dif_rows == 0) {
-
-            remov_rows = seq_rcpp_range(0, im2.n_rows - 1);}
-
-          else {
-
-            rem_rows = mod(dif_rows, 2);
-            remov_rows = seq_rcpp_range((floor(dif_rows/2.0) + 1), (im2.n_rows - floor(dif_rows/2.0) - rem_rows));
-          }
-
-          // get index -- columns
-
-          int dif_cols = im2.n_cols - image.n_cols;
-
-          int rem_cols;
-          arma::uvec remov_cols;
-
-          if (dif_cols == 0) {
-
-            remov_cols = seq_rcpp_range(0, im2.n_cols - 1);}
-
-          else {
-
-            rem_cols = mod(dif_cols, 2);
-            remov_cols = seq_rcpp_range((floor(dif_cols/2.0) + 1), (im2.n_cols - floor(dif_cols/2.0) - rem_cols));
-          }
-
-          im2 = im2(remov_rows, remov_cols);
         }
 
         return(im2);
@@ -1037,14 +988,15 @@ namespace oimageR {
 
       arma::cube rotate_nearest_bilinear_array_full(arma::cube src, double angle, std::string method, int threads) {
 
-        int mm = src.n_rows * sqrt(2.0);
-        int nn = src.n_cols * sqrt(2.0);
-
-        arma::cube cube_out(mm, nn, 3, arma::fill::zeros);
+        arma::cube cube_out;
 
         for (int i = 0; i < 3; i++) {
 
-          cube_out.slice(i) = rotate_nearest_bilinear(src.slice(i), angle, method, "full", threads);
+          arma::mat tmp = rotate_nearest_bilinear(src.slice(i), angle, method, "full", threads);
+
+          if (i == 0) cube_out.set_size(tmp.n_rows, tmp.n_cols, 3);
+
+          cube_out.slice(i) = tmp;
         }
 
         return(cube_out);
