@@ -127,6 +127,31 @@ testthat::test_that("a nearest resize gives no warning for any size", {
 })
 
 
+testthat::test_that("an infinite or too big size of a nearest resize is an error", {
+
+  m = matrix(20 * (1:12), 3, 4)
+
+  for (image in list(m, array(m, c(3, 4, 3)))) {
+
+    for (size in c(Inf, 1e20, 2^64, 2^31)) {
+
+      testthat::expect_error(resizeImage(image, size, 3, 'nearest'), 'between 1 and 2147483647')
+      testthat::expect_error(resizeImage(image, 3, size, 'nearest'), 'between 1 and 2147483647')
+    }
+
+    for (size in c(NA, -Inf, 0, 1 - 1e-9)) {
+
+      testthat::expect_error(resizeImage(image, size, 3, 'nearest'))
+      testthat::expect_error(resizeImage(image, 3, size, 'nearest'))
+    }
+
+    testthat::expect_identical(dim(resizeImage(image, 1, 3, 'nearest'))[1:2], c(1L, 3L))
+    testthat::expect_identical(dim(resizeImage(image, 3, 1, 'nearest'))[1:2], c(3L, 1L))
+    testthat::expect_identical(dim(resizeImage(image, 1e5, 1, 'nearest'))[1:2], c(100000L, 1L))
+  }
+})
+
+
 # hash strings
 #-------------
 
