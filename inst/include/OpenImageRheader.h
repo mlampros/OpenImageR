@@ -2077,6 +2077,22 @@ namespace oimageR {
       }
 
 
+      // the same method with the number of scales 'u', orientations 'v' and the size of the filters 'm', 'n' instead of the 'bank'
+      // [ for other packages that use this header. The filters are computed in each call, therefore the method with the 'bank' is faster for many images ]
+      //
+
+      gabor_feats_obj inner_func_gabor(unsigned int i, arma::Mat<double>& img_data, int img_nrow, int img_ncol, int d1, int d2,
+
+                                       int u, int v, int m, int n, bool downsample_vec = false, bool normalize_features = false) {
+
+        Gabor_Features bank;
+
+        bank.gaborFilterBank(u, v, m, n, true);
+
+        return inner_func_gabor(i, img_data, img_nrow, img_ncol, d1, d2, bank, downsample_vec, normalize_features);
+      }
+
+
 
       // return 'gaborFilterBank' output [ necessary so that Rcpp code is not present in the parallelized loop ]
       //

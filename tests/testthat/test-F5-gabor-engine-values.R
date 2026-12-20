@@ -230,11 +230,83 @@ testthat::test_that("gabor_feature_engine() needs about the time of two real con
   x = as_rows(images)
   kernel = matrix(runif(441), 21, 21)
 
-  elapsed = function(f) min(replicate(3, system.time(f())[['elapsed']]))
+  engine = function() gabor$gabor_feature_engine(x, 28, 28, 5, 8, 21, 21)
+  convolutions = function() for (img in images) for (i in 1:80) convolution(img, kernel, mode = 'same')
 
-  convolutions = elapsed(function() for (img in images) for (i in 1:80) convolution(img, kernel, mode = 'same'))
+  times = function(f) {
+    res = system.time(f())
+    c(cpu = sum(res[c('user.self', 'sys.self')]), elapsed = res[['elapsed']])
+  }
 
-  testthat::expect_lt(elapsed(function() gabor$gabor_feature_engine(x, 28, 28, 5, 8, 21, 21)) / convolutions, 2)
+  invisible(engine())                                    # it sets OpenMP to one thread, also for convolution()
+
+  res = replicate(5, c(engine = times(engine), convolutions = times(convolutions)))          # the two cases in turns
+  best = apply(res, 1, min)
+
+  testthat::skip_if(best[['convolutions.elapsed']] > 1.5 * best[['convolutions.cpu']], 'the machine is too busy')
+
+  testthat::expect_lt(best[['engine.cpu']] / best[['convolutions.cpu']], 2)
+})
+
+
+# C++ header for other packages
+#------------------------------
+
+testthat::test_that("another package can call inner_func_gabor() of the C++ header with the number and the size of the filters", {
+
+  testthat::skip_on_cran()
+  include = function(p) system.file('include', package = p)
+  testthat::skip_if(include('RcppArmadillo') == '' || include('Rcpp') == '' || Sys.which('make') == '', 'no C++ headers or no make')
+
+  folder = tempfile('gabor_header')
+  dir.create(folder)
+  on.exit(unlink(folder, recursive = TRUE))
+
+  writeLines(c('#include <RcppArmadillo.h>',
+               '#include <OpenImageRheader.h>',
+               'extern "C" SEXP gabor_of_row(SEXP data, SEXP row, SEXP args, SEXP down) {',
+               '  BEGIN_RCPP',
+               '  arma::mat x = Rcpp::as<arma::mat>(data);',
+               '  Rcpp::IntegerVector a(args);',
+               '  oimageR::Gabor_Features gab;',
+               '  oimageR::gabor_feats_obj res = gab.inner_func_gabor(Rcpp::as<int>(row) - 1, x, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], Rcpp::as<bool>(down), false);',
+               '  return Rcpp::List::create(Rcpp::Named("magnitude") = res.gabor_features_Magn, Rcpp::Named("energy_aptitude") = res.gabor_features);',
+               '  END_RCPP',
+               '}'), file.path(folder, 'gabor_header.cpp'))
+
+  flags = paste0('-I"', c(include('OpenImageR'), include('Rcpp'), include('RcppArmadillo')), '"', collapse = ' ')
+  writeLines(c(paste('PKG_CPPFLAGS =', flags), 'PKG_LIBS = $(LAPACK_LIBS) $(BLAS_LIBS) $(FLIBS)'), file.path(folder, 'Makevars'))
+
+  # compiled in its own R process and folder
+  code = paste0('setwd(', deparse(folder), '); tools::Rcmd(c("SHLIB", "gabor_header.cpp"))')
+  log = suppressWarnings(system2(file.path(R.home('bin'), 'Rscript'), c('--vanilla', '-e', shQuote(code)), stdout = TRUE, stderr = TRUE))
+
+  lib = file.path(folder, paste0('gabor_header', .Platform$dynlib.ext))
+  testthat::expect_true(file.exists(lib), info = paste(utils::tail(log, 20), collapse = '\n'))
+  testthat::skip_if_not(file.exists(lib))
+
+  dll = dyn.load(lib)
+  on.exit(dyn.unload(lib), add = TRUE, after = FALSE)
+  symbol = getNativeSymbolInfo('gabor_of_row', dll)
+
+  set.seed(10)
+  x = as_rows(lapply(1:2, function(i) random_image(8, 9)))
+
+  for (down in c(FALSE, TRUE)) {
+
+    by = if (down) c(2L, 3L) else c(1L, 1L)
+    engine = gabor$gabor_feature_engine(x, 8, 9, 2, 3, 5, 7, downsample_gabor = down, downsample_rows = by[1], downsample_cols = by[2])
+
+    for (i in 1:2) {
+
+      res = .Call(symbol, x, i, c(8L, 9L, by, 2L, 3L, 5L, 7L), down)
+      ref = ref_features(matrix(x[i, ], 8, 9), 2, 3, 5, 7, by_row = by[1], by_col = by[2])
+
+      testthat::expect_equal(lapply(res, as.vector), lapply(engine, function(m) m[i, ]))
+      testthat::expect_equal(as.vector(res$energy_aptitude), as.vector(ref$energy_aptitude))
+      testthat::expect_equal(as.vector(res$magnitude), as.vector(ref$magnitude))
+    }
+  }
 })
 
 
