@@ -139,6 +139,31 @@ testthat::test_that("a missing pixel changes only the output pixels that use it"
 })
 
 
+testthat::test_that("an infinite pixel changes only the output pixels of resizeImage() that use it", {
+
+  x = random_image(6, 6, 5)
+
+  for (value in c(Inf, -Inf)) {
+
+    y = x
+    y[3, 4] = value
+
+    for (size in list(c(12, 9), c(6, 6), c(4, 5), c(1, 1))) {
+
+      uses_it = outer(ref_lines(diag(6), size[1])[, 3] > 0, ref_lines(diag(6), size[2])[, 4] > 0, '&')
+
+      expected = resizeImage(x, size[1], size[2], 'bilinear')
+      expected[uses_it] = value
+
+      testthat::expect_identical(resizeImage(y, size[1], size[2], 'bilinear'), expected)
+
+      res = resizeImage(array(y, c(6, 6, 3)), size[1], size[2], 'bilinear')
+      testthat::expect_identical(as.vector(res), rep(as.vector(expected), 3))
+    }
+  }
+})
+
+
 testthat::test_that("a bilinear resize does not move the image: flipped and transposed images give the flipped and transposed result", {
 
   for (size in list(c(24, 14), c(4, 3), c(5, 9), c(12, 7), c(1, 1))) {
