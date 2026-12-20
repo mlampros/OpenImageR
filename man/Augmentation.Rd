@@ -28,9 +28,9 @@ Augmentation(
 
 \item{flip_mode}{a character string ('horizontal', 'vertical')}
 
-\item{crop_width}{an integer specifying the new width of the image, after the image is cropped. Corresponds to the image-rows.}
+\item{crop_width}{a sequence with the image-rows to keep when the image is cropped, for instance 1:50 for the first 50 rows (as in the \code{\link{cropImage}} function with type = 'user_defined')}
 
-\item{crop_height}{an integer specifying the new height of the image, after the image is cropped. Corresponds to the image-columns.}
+\item{crop_height}{a sequence with the image-columns to keep when the image is cropped, for instance 1:50 for the first 50 columns}
 
 \item{resiz_width}{an integer specifying the new width of the image, after the image is resized. Corresponds to the image-rows.}
 
@@ -46,11 +46,11 @@ Augmentation(
 
 \item{rotate_method}{a string specifying the interpolation method when rotating an image ('nearest', 'bilinear')}
 
-\item{zca_comps}{an integer specifying the number of components to keep by zca whitening, when svd is performed}
+\item{zca_comps}{an integer specifying the number of components to keep by zca whitening, when svd is performed. It can be at most equal to the number of image-rows after the image is cropped and resized}
 
 \item{zca_epsilon}{a float specifying the regularization parameter by zca whitening}
 
-\item{image_thresh}{the threshold parameter, by image thresholding, should be between 0 and 1 if the data is normalized or between 0-255 otherwise}
+\item{image_thresh}{the threshold parameter, by image thresholding, should be between 0 and 1 if the data is normalized or between 0-255 otherwise. Pixel values above the threshold become 1 and all others 0 (as in the \code{\link{image_thresholding}} function)}
 
 \item{padded_value}{either a numeric value or a numeric vector of length equal to N of an N-dimensional array. If it's not equal to 0 then the values of the shifted rows or columns will be filled with the user-defined padded_value. Applies only to the shift_rows and shift_cols parameters.}
 

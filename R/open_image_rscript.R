@@ -852,7 +852,7 @@ flipImage = function(image, mode = 'horizontal') {
 #'
 #' this function performs zca-whitening to a 2- or 3- dimensional image
 #' @param image a matrix, data frame or 3-dimensional array where the third dimension is equal to 3
-#' @param k an integer specifying the number of components to keep when svd is performed (reduced dimension representation of the data)
+#' @param k an integer specifying the number of components to keep when svd is performed (reduced dimension representation of the data). It can be at most equal to the number of rows of the image
 #' @param epsilon a float specifying the regularization parameter
 #' @return a matrix or 3-dimensional array where the third dimension is equal to 3
 #' @details
@@ -877,13 +877,13 @@ ZCAwhiten = function(image, k, epsilon) {
 
   if (inherits(image, 'matrix')) {
 
-    if (k < 1 || k > ncol(image)) stop('k should be greater or equal to 1 and less than ncol(image) + 1')
+    if (k < 1 || k > nrow(image)) stop('k should be greater or equal to 1 and less than nrow(image) + 1')
 
     res = zca_whitening(image, k, epsilon)
   }
   else if (all(c(inherits(image, 'array'), !is.na(dim(image)[3]), dim(image)[3] == 3))) {
 
-    if (k < 1 || k > ncol(image[,,1])) stop('k should be greater or equal to 1 and less than ncol(image) + 1 of each array slice')
+    if (k < 1 || k > nrow(image)) stop('k should be greater or equal to 1 and less than nrow(image) + 1 of each array slice')
     res = zca_whiten_cube(image, k, epsilon)
   }
   else {
@@ -1129,13 +1129,30 @@ List_2_Array = function(data, verbose = FALSE) {
 
 
 
+# secondary function for the Augmentation function : it checks that a crop sequence is inside the image and
+# returns the indices beginning at 0, as they are used in C++
+
+crop_indices = function(crop_seq, image_size, name) {
+
+  if (is.null(crop_seq)) return(numeric(0))
+
+  if (!is.numeric(crop_seq) || anyNA(crop_seq) || any(crop_seq < 1) || any(crop_seq >= image_size + 1)) {
+
+    stop(paste0('the values of the ', name, ' sequence should be between 1 and ', image_size), call. = F)
+  }
+
+  return(trunc(crop_seq) - 1)
+}
+
+
+
 #' image augmentations of a matrix, data frame, array or a list of 3-dimensional arrays (where the third dimension is equal to 3)
 #'
 #'
 #' @param image a matrix, data frame, array or list of 3-dimensional arrays where the third dimension is equal to 3
 #' @param flip_mode a character string ('horizontal', 'vertical')
-#' @param crop_width an integer specifying the new width of the image, after the image is cropped. Corresponds to the image-rows.
-#' @param crop_height an integer specifying the new height of the image, after the image is cropped. Corresponds to the image-columns.
+#' @param crop_width a sequence with the image-rows to keep when the image is cropped, for instance 1:50 for the first 50 rows (as in the \code{\link{cropImage}} function with type = 'user_defined')
+#' @param crop_height a sequence with the image-columns to keep when the image is cropped, for instance 1:50 for the first 50 columns
 #' @param resiz_width an integer specifying the new width of the image, after the image is resized. Corresponds to the image-rows.
 #' @param resiz_height an integer specifying the new height of the image, after the image is resized. Corresponds to the image-columns.
 #' @param resiz_method a string specifying the interpolation method when resizing an image ('nearest', 'bilinear')
@@ -1143,9 +1160,9 @@ List_2_Array = function(data, verbose = FALSE) {
 #' @param shift_cols a positive or negative integer specifying the direction that the columns should be shifted
 #' @param rotate_angle an integer specifying the rotation angle of the image
 #' @param rotate_method a string specifying the interpolation method when rotating an image ('nearest', 'bilinear')
-#' @param zca_comps an integer specifying the number of components to keep by zca whitening, when svd is performed
+#' @param zca_comps an integer specifying the number of components to keep by zca whitening, when svd is performed. It can be at most equal to the number of image-rows after the image is cropped and resized
 #' @param zca_epsilon a float specifying the regularization parameter by zca whitening
-#' @param image_thresh the threshold parameter, by image thresholding, should be between 0 and 1 if the data is normalized or between 0-255 otherwise
+#' @param image_thresh the threshold parameter, by image thresholding, should be between 0 and 1 if the data is normalized or between 0-255 otherwise. Pixel values above the threshold become 1 and all others 0 (as in the \code{\link{image_thresholding}} function)
 #' @param padded_value either a numeric value or a numeric vector of length equal to N of an N-dimensional array. If it's not equal to 0 then the values of the shifted rows or columns will be filled with the user-defined padded_value. Applies only to the shift_rows and shift_cols parameters.
 #' @param verbose a boolean (TRUE, FALSE). If TRUE, then the total time of the preprocessing task will be printed.
 #' @return the output is of the same type with the input (in case of a data frame it returns a matrix)
@@ -1197,17 +1214,19 @@ Augmentation = function(image, flip_mode = NULL, crop_width = NULL, crop_height 
   if (inherits(image, 'data.frame')) image = as.matrix(image)
   if (ncol(image) <= length(crop_height) && inherits(image, c('data.frame', 'matrix', 'array'))) stop("the length of the crop_height sequence should be less than the initial height of the image")
   if (nrow(image) <= length(crop_width) && inherits(image, c('data.frame', 'matrix', 'array'))) stop("the length of the crop_width sequence should be less than the initial width of the image")
-  flag_comps = 0
-  if (inherits(image, c('data.frame', 'matrix', 'array'))) {
-    flag_comps = dim(image)[1] - 1}
+  image_rows = nrow(image)
+  image_cols = ncol(image)
   if (inherits(image, "list")) {
-    flag_comps = dim(image[[1]])[1] - 1
+    if (length(image) == 0 || sum(unlist(lapply(image, function(x) inherits(x, 'array') && dim(x)[3] == 3))) != length(image)) stop('the list should consist of 3-dimensional arrays where the third dimension is equal to 3')
+    image_rows = min(unlist(lapply(image, nrow)))                      # the images can differ in size and the arguments have to be valid for all of them
+    image_cols = min(unlist(lapply(image, ncol)))
   }
+  flag_comps = image_rows
   if (!is.null(crop_width)) flag_comps = length(crop_width)
   if (resiz_width != 0) flag_comps = resiz_width
   if (zca_comps > flag_comps) stop(paste('zca_comps should be greater or equal to 1 and less than or equal to', flag_comps, sep = ' '))
-  if (is.null(crop_height)) crop_height = numeric(0)
-  if (is.null(crop_width)) crop_width = numeric(0)
+  crop_height = crop_indices(crop_height, image_cols, 'crop_height')
+  crop_width = crop_indices(crop_width, image_rows, 'crop_width')
   if (!is.null(flip_mode) && !flip_mode %in% c("horizontal", "vertical")) stop("valid flip_mode is one of 'horizontal', 'vertical'")
   if (is.null(flip_mode)) flip_mode = ""
 
@@ -1244,7 +1263,6 @@ Augmentation = function(image, flip_mode = NULL, crop_width = NULL, crop_height 
 
   if (inherits(image, 'list')) {
 
-    if ( sum(unlist(lapply(image, function(x) inherits(x, 'array') && dim(x)[3] == 3))) != length(image) ) stop('the list should consist of 3-dimensional arrays where the third dimension is equal to 3')
     if ( sum(unlist(lapply(image, function(x) nrow(x) <= length(crop_width)))) ) stop('the length of the crop_width sequence should be less than or equal to the initial width of each of the images')
     if ( sum(unlist(lapply(image, function(x) ncol(x) <= length(crop_height)))) ) stop('the length of the crop_height sequence should be less than or equal to the initial height of each of the images')
 

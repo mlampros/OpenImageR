@@ -1237,6 +1237,7 @@ namespace oimageR {
 
       // function which takes as input a 2-dimensional matrix and performs augmentations
       // for arma::uvec crop_height, crop_width in case of empy vectors use in R : numeric(0)
+      // the indices of crop_height, crop_width begin at 0 ( subtract 1 from the R indices )
       //
 
       arma::mat augment_transf(arma::mat& image, std::string flip_mode, arma::uvec crop_height, arma::uvec crop_width, double resiz_width = 0.0,
@@ -1274,7 +1275,7 @@ namespace oimageR {
 
         if (rotate_angle > 0.0) {
 
-          image = rotate_nearest_bilinear(image, rotate_angle, resiz_method, "same", 1);
+          image = rotate_nearest_bilinear(image, rotate_angle, rotate_method, "same", 1);
         }
 
         if (zca_comps > 0 && zca_epsilon > 0.0) {
@@ -1284,7 +1285,9 @@ namespace oimageR {
 
         if (image_thresh > 0.0) {
 
-          image.transform( [image_thresh](double val) { return (val > image_thresh) ? double(0) : double(1); } );
+          // 1 above the threshold and 0 otherwise, a missing value stays missing ( as in the R function 'image_thresholding' )
+
+          image.transform( [image_thresh](double val) { return std::isnan(val) ? val : ((val > image_thresh) ? double(1) : double(0)); } );
         }
 
         return(image);
