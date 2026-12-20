@@ -9,6 +9,7 @@
 * The *'HOG_apply()'* and *'hash_apply()'* functions now read folders with gray, RGB and RGBA images, also if the types differ or the file extensions are in upper case, and they name the files that are not images or that have a different size.
 * The *'average_hash()'*, *'phash()'* and *'dhash()'* functions now accept a data frame, as documented, and give a clear error for an invalid *'MODE'*.
 * The *'phash'* method is faster, because the cosines are computed only once per image. The hashes do not change.
+* I fixed the *'warpAffine()'* function: an enlarged or rotated image no longer has holes (pixels with a value of 0), the result no longer depends on the number of threads, and a transformation matrix of a wrong size no longer ends the R session. **Results can change**: each output pixel is now the nearest input pixel (before, the input pixels were moved to the output and their positions were cut to integers). A transformation matrix that is not a 2 x 3 matrix with finite values or that has no inverse, and values of *'R'*, *'C'* or *'threads'* below 1 now give an error.
 
 
 ## OpenImageR 1.3.0

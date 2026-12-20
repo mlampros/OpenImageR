@@ -38,12 +38,15 @@ getAffineTransform = function(original_points, transformed_points) {
 #' Warp Affine
 #'
 #' @param img either a matrix or a 3-dimensional array (where the third dimension is equal to 3) with a range of values between 0 and 255
-#' @param M a matrix corresponding to the transformation matrix
+#' @param M a matrix with 2 rows and 3 columns corresponding to the transformation matrix. It has to have an inverse, i.e. it must not map the image to a line or to a point
 #' @param R a value corresponding to the destination number of rows
 #' @param C a value corresponding to the destination number of columns
 #' @param threads an integer specifying the number of threads to run in parallel. This parameter applies only if the input "img" parameter is of type matrix.
 #' @param verbose a boolean. If TRUE then information will be printed in the console
 #' @return either a matrix or a 3-dimensional array (where the third dimension is equal to 3)
+#' @details
+#' The transformation matrix maps the position (x, y) of an input pixel to its position in the output, where x is the column and y is the row, both counted from 0.
+#' Each output pixel takes the value of the input pixel that is nearest to its position in the input image. Output pixels that are outside of the input image are 0.
 #' @references
 #' https://github.com/OlehOnyshchak/ImageTransformations/blob/master/AffineTransformation.ipynb
 #' @export
@@ -108,6 +111,12 @@ warpAffine = function(img, M, R, C, threads = 1, verbose = FALSE) {
 
   if (verbose) t_start = Sys.time()
   if (!inherits(img, c('matrix', 'array'))) stop("The input 'img' parameter must be either a 'matrix' or '3-dimensional array' where the third dimension is equal to 3", call. = F)
+  if (!(is.matrix(M) && is.numeric(M) && all(dim(M) == c(2, 3)) && all(is.finite(M)))) stop("The 'M' parameter must be a numeric matrix with 2 rows, 3 columns and finite values", call. = F)
+
+  at_least_1 = function(x) is.numeric(x) && length(x) == 1 && is.finite(x) && x >= 1
+  if (!at_least_1(R)) stop("The 'R' parameter must be a number greater than or equal to 1", call. = F)
+  if (!at_least_1(C)) stop("The 'C' parameter must be a number greater than or equal to 1", call. = F)
+  if (!at_least_1(threads)) stop("The 'threads' parameter must be a number greater than or equal to 1", call. = F)
 
   if (inherits(img, 'matrix')) {
     res_ = warpAffine_2d(img, M, R, C, threads)

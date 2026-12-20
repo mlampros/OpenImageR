@@ -3197,7 +3197,93 @@ namespace oimageR {
       }
 
 
-      // warpAffine transformation  [ 3-dimensional ]
+      // inverse of the transformation matrix: (x, y) of the output to (x, y) of the input
+      //
+
+      arma::mat invert_affine(const arma::mat& M) {
+
+        if (M.n_rows != 2 || M.n_cols != 3 || !M.is_finite()) Rcpp::stop("The 'M' parameter must be a numeric matrix with 2 rows, 3 columns and finite values!");
+
+        double ad = M(0,0) * M(1,1);
+        double bc = M(0,1) * M(1,0);
+        double det = ad - bc;
+
+        arma::mat inv(2, 3, arma::fill::zeros);
+        bool invertible = std::abs(det) > 1.0e-12 * (std::abs(ad) + std::abs(bc));       // relative to the 2 products, so that a small scale is not an error
+
+        if (invertible) {
+          inv(0,0) = M(1,1) / det;
+          inv(0,1) = -M(0,1) / det;
+          inv(1,0) = -M(1,0) / det;
+          inv(1,1) = M(0,0) / det;
+          inv(0,2) = -(inv(0,0) * M(0,2) + inv(0,1) * M(1,2));
+          inv(1,2) = -(inv(1,0) * M(0,2) + inv(1,1) * M(1,2));
+        }
+
+        if (!invertible || !inv.is_finite()) Rcpp::stop("The transformation matrix 'M' has no inverse (it maps the image to a line or to a point)!");
+
+        return inv;
+      }
+
+
+      // nearest of the n input pixels 0, 1, ..., n - 1 to the position p. Returns false if p is outside of the image.
+      // Halfway between two pixels it is the first one. The tolerance keeps this independent of rounding errors.
+      // The last pixel reaches up to n, so that an image that is enlarged k times fills k * n pixels.
+      //
+
+      bool nearest_pixel(double p, arma::uword n, arma::uword& idx) {
+
+        const double tol = 1.0e-6;
+        double pos = std::ceil(p - 0.5 - tol);
+
+        if (!(pos >= 0.0 && p < n - tol)) return false;             // also for NaN; the cast of a value that is not inside of the image is undefined behaviour
+
+        idx = std::min(static_cast<arma::uword>(pos), n - 1);
+        return true;
+      }
+
+
+      // each output pixel takes the value of the nearest input pixel (0 if there is none). Every output pixel is written
+      // once, thus the result does not depend on the number of threads.
+      // 'img' has the dimensions rows x cols x slices and 'dst' (filled with 0) the dimensions out_rows x out_cols x slices
+      //
+
+      void warp_inverse(const double* img,
+                        arma::uword rows,
+                        arma::uword cols,
+                        arma::uword slices,
+                        const arma::mat& M,
+                        double* dst,
+                        arma::uword out_rows,
+                        arma::uword out_cols,
+                        int threads) {
+
+        const arma::mat inv = invert_affine(M);                    // an error has to be raised before the parallel region
+        if (threads < 1) Rcpp::stop("The 'threads' parameter must be at least 1!");
+        if (rows == 0 || cols == 0) return;
+
+        const double xx = inv(0,0), xy = inv(0,1), x0 = inv(0,2);
+        const double yx = inv(1,0), yy = inv(1,1), y0 = inv(1,2);
+
+        #ifdef _OPENMP
+        #pragma omp parallel for schedule(static) num_threads(threads)
+        #endif
+        for (arma::uword x = 0; x < out_cols; x++) {
+          for (arma::uword y = 0; y < out_rows; y++) {
+
+            arma::uword col = 0, row = 0;
+
+            if (nearest_pixel(xx * x + xy * y + x0, cols, col) && nearest_pixel(yx * x + yy * y + y0, rows, row)) {
+              for (arma::uword s = 0; s < slices; s++) {
+                dst[(s * out_cols + x) * out_rows + y] = img[(s * cols + col) * rows + row];
+              }
+            }
+          }
+        }
+      }
+
+
+      // warpAffine transformation  [ 3-dimensional ]. The output has C rows and R columns
       //
 
       arma::cube warpAffine(arma::cube& img,
@@ -3205,40 +3291,14 @@ namespace oimageR {
                             arma::uword R,
                             arma::uword C) {
 
-        arma::cube mtr = to_mtx(img);
+        arma::cube dst(C, R, img.n_slices, arma::fill::zeros);
+        warp_inverse(img.memptr(), img.n_rows, img.n_cols, img.n_slices, M, dst.memptr(), C, R, 1);
 
-        arma::uword H = mtr.n_rows;
-        arma::uword V = mtr.n_cols;
-        arma::uword SLICES = mtr.n_slices;
-
-        arma::cube dst = arma::zeros(R, C, SLICES);
-
-        for (arma::uword i = 0; i < H; i++) {
-          for (arma::uword j = 0; j < V; j++) {
-
-            double i_inp = i;
-            double j_inp = j;
-
-            arma::vec iter_vec({i_inp, j_inp});
-            arma::vec dot_vec = arma::affmul(M, iter_vec);
-
-            if ((dot_vec(0) >= 0.0) && (dot_vec(0) < R)) {     // double '&&' to avoid the clang-warning:  "use of bitwise '&' with boolean operands"
-              if ((dot_vec(1) >= 0.0) && (dot_vec(1) < C)) {
-
-                arma::uword i_dst = dot_vec(0);                // if I don't have an unsigned integer then this leads to an 'Undefined Behavior' (UBSAN on Clang), thus the previous 'if' conditions are necessary
-                arma::uword j_dst = dot_vec(1);
-
-                dst.tube(i_dst, j_dst) = mtr.tube(i,j);
-              }
-            }
-          }
-        }
-
-        return to_img(dst);
+        return dst;
       }
 
 
-      // warpAffine transformation  [ 2-dimensional ]
+      // warpAffine transformation  [ 2-dimensional ]. The output has C rows and R columns
       //
 
       arma::mat warpAffine_2d(arma::mat& img,
@@ -3246,46 +3306,11 @@ namespace oimageR {
                               arma::uword R,
                               arma::uword C,
                               int threads = 1) {
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
 
-        arma::mat mtr = to_mtx_2d(img);
+        arma::mat dst(C, R, arma::fill::zeros);
+        warp_inverse(img.memptr(), img.n_rows, img.n_cols, 1, M, dst.memptr(), C, R, threads);
 
-        arma::uword H = mtr.n_rows;
-        arma::uword V = mtr.n_cols;
-
-        arma::mat dst = arma::zeros(R, C);
-        arma::uword i,j;
-
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(auto) shared(M, R, C, H, V, dst, mtr) private(i,j) collapse(2)
-        #endif
-        for (i = 0; i < H; i++) {
-          for (j = 0; j < V; j++) {
-
-            double i_inp = i;
-            double j_inp = j;
-
-            arma::vec iter_vec({i_inp, j_inp});
-            arma::vec dot_vec = arma::affmul(M, iter_vec);
-
-            if ((dot_vec(0) >= 0.0) && (dot_vec(0) < R)) {
-              if ((dot_vec(1) >= 0.0) && (dot_vec(1) < C)) {
-
-                arma::uword i_dst = dot_vec(0);            // if I don't have an unsigned integer then this leads to an 'Undefined Behavior' (UBSAN on Clang), thus the previous 'if' conditions are necessary
-                arma::uword j_dst = dot_vec(1);
-
-                #ifdef _OPENMP
-                #pragma omp atomic write
-                #endif
-                dst(i_dst, j_dst) = mtr(i,j);
-              }
-            }
-          }
-        }
-
-        return to_img_2d(dst);
+        return dst;
       }
 
 
