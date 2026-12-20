@@ -52,6 +52,10 @@ superpixels = function(input_image, method = "slic", superpixel = 200, compactne
   if (inherits(input_image, 'matrix')) {                                    # in case of a 'matrix' convert it to an array with 1 slice [ for instance dims = c(128, 128, 1) ]
     input_image = array(data = input_image, dim = c(dim(input_image), 1))
   }
+  num_pixels = prod(dim(input_image)[1:2])
+  if (is.numeric(superpixel) && isTRUE(superpixel > num_pixels)) {          # reduce it here, because a value above the biggest integer (or Inf) would become NA in the C++ code
+    superpixel = num_pixels
+  }
 
   dat = interface_superpixels(input_image, method, superpixel, compactness, return_slic_data,
                               return_lab_data, return_labels, write_slic, verbose)

@@ -240,3 +240,28 @@ testthat::test_that("'slic' needs a finite compactness, 'slico' does not use it"
     testthat::expect_true(valid_labels(labels_of(g, "slic", 4, compactness = value), dim(g)))
   }
 })
+
+
+testthat::test_that("a number of superpixels above the number of pixels, also above the biggest integer, is reduced to it", {
+
+  set.seed(3)
+  m = matrix(sample(0:255, 80, TRUE), 8, 10)
+  big = .Machine$integer.max
+
+  for (x in list(m, array(m, c(dim(m), 3)))) {
+    for (method in c("slic", "slico")) {
+      at_limit = labels_of(x, method, 80)
+      for (k in list(80.5, 81, 81L, 1e9, big - 1, big, big + 0.5, big + 1, 1e10, 1e300, Inf)) {
+        testthat::expect_identical(labels_of(x, method, k), at_limit, info = paste(method, "superpixel =", k))
+      }
+      testthat::expect_identical(labels_of(x, method, 79.9), labels_of(x, method, 79L))          # below the limit the decimals are cut off
+      for (k in list(0.9, 0, -1, -big, -big - 1, -1e10, -Inf, NaN, NA, NA_real_)) {
+        testthat::expect_error(suppressWarnings(superpixels(x, method, k)), "at least 1")      # R warns about a value below the smallest integer
+      }
+      for (k in list(c(100, 200), numeric(0))) {                                                # not a single number: an error, as before
+        testthat::expect_error(superpixels(x, method, k), "single value")
+      }
+    }
+  }
+  testthat::expect_error(superpixels(matrix(0, 0, 0), "slic", Inf), "empty")
+})
