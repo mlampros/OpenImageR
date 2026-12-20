@@ -634,9 +634,12 @@ namespace oimageR {
         for (arma::uword i = 0; i < boxes.n_cols; i++) {
 
           if (boxes(1,i) < 0) {                                          // there is no pixel with this label
-            std::ostringstream label;
-            label << " " << subset[i];
-            missing_labels += label.str();
+            char label[32];
+            for (int digits = 15; digits <= 17; digits++) {              // the fewest digits that give the same number ( 17 are always enough )
+              snprintf(label, sizeof(label), "%.*g", digits, subset[i]);
+              if (strtod(label, NULL) == subset[i]) break;
+            }
+            missing_labels += std::string(" ") + label;
             continue;
           }
 

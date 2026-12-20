@@ -179,6 +179,35 @@ testthat::test_that("superpixel_bbox_subset() warns if only some of the labels e
 })
 
 
+testthat::test_that("the warning of superpixel_bbox_subset() shows the labels that do not exist with all digits", {
+
+  m = matrix(0:3 + 0, 2, 2)
+  shown = function(subset) {                                                # the labels in the warning
+    msg = tryCatch({ superpixel_bbox_subset(m, subset); "" }, warning = function(w) conditionMessage(w))
+    strsplit(sub("^.*: *", "", msg), " ")[[1]]
+  }
+
+  testthat::expect_identical(shown(c(0, 1234568)), "1234568")
+  testthat::expect_identical(shown(c(0, 1234568, 1234567, -7654321)), c("-7654321", "1234567", "1234568"))
+  testthat::expect_identical(shown(c(0, NA, 1234568)), c("NA", "1234568"))
+  testthat::expect_identical(shown(c(0, 99, 0.1, 100000, 1e6, 1e10)), c("0.1", "99", "100000", "1000000", "10000000000"))
+
+  # below, at and above 6 digits (the default of C++ streams), 15 digits and 17 digits (enough for each number)
+
+  testthat::expect_identical(shown(c(0, 99999, 999999, 1000001)), c("99999", "999999", "1000001"))
+  testthat::expect_identical(shown(c(0, 99999999999999, 999999999999999)), c("99999999999999", "999999999999999"))
+  testthat::expect_identical(shown(c(0, 2^53 - 1, 2^53)), c("9007199254740991", "9007199254740992"))
+  testthat::expect_identical(shown(c(0, 0.3, 0.1 + 0.2)), c("0.3", "0.30000000000000004"))
+
+  set.seed(5)
+  labels = sort(c(123456.5, 1234567.25, 1e15, 1e15 + 1, 1 / 3, 1e-7, 1.5e300, -2^31, 2^32 + 1, runif(50, 4, 1e7), round(runif(50, 4, 1e12))))
+  groups = split(labels, (seq_along(labels) - 1) %/% 20)                    # R cuts a warning after 1000 characters
+  res = as.numeric(unlist(lapply(groups, function(g) shown(c(0, g)))))
+  testthat::expect_length(res, length(labels))
+  testthat::expect_lt(max(abs(res - labels) / abs(labels)), 1e-15)          # as.numeric() can round the last bit on some platforms
+})
+
+
 #------------------------------------------------------------------------------ RGB_to_Lab()
 
 testthat::test_that("RGB_to_Lab() gives the same result for an image with values from 0 to 1 and from 0 to 255", {
