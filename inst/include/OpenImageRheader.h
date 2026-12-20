@@ -2310,7 +2310,7 @@ namespace oimageR {
 
                 double angle = angles(m * cellx + i, n * celly + j);
 
-                if (angle == arma::datum::nan) {                                  // exception to avoid error : in case of NA's overwrite angle with a small value close to zero
+                if (std::isnan(angle)) {                                          // exception to avoid error : in case of NA's overwrite angle with a small value close to zero [ the missing gradient is added to the first bin of the cell ]
 
                   angle = 0.000001;
                 }
@@ -2333,6 +2333,53 @@ namespace oimageR {
 
 
 
+      // compute each row of 'out' with 'hog_one(i)' in parallel. An exception must not leave the parallel region (it would end the R session),
+      // therefore keep the one of the first image and raise it after the loop. 'hog_one' must not call R.
+      //
+
+      template <typename Func>
+      void hog_each_image(arma::mat& out, int threads, Func hog_one) {
+
+        #ifdef _OPENMP
+        omp_set_num_threads(threads);
+        #endif
+
+        unsigned int num_images = out.n_rows;
+        unsigned int failed_image = num_images;
+        std::string message;
+
+        #ifdef _OPENMP
+        #pragma omp parallel for schedule(static) shared(out, num_images, failed_image, message, hog_one)
+        #endif
+        for (unsigned int i = 0; i < num_images; i++) {
+
+          try {
+
+            out.row(i) = hog_one(i);
+          }
+          catch (const std::exception& e) {
+
+            #ifdef _OPENMP
+            #pragma omp critical(oimageR_hog_error)
+            #endif
+            {
+              if (i < failed_image) {
+
+                failed_image = i;
+                message = e.what();
+              }
+            }
+          }
+        }
+
+        if (failed_image < num_images) {
+
+          Rcpp::stop("the HOG of image " + std::to_string(failed_image + 1) + " can not be computed: " + message);
+        }
+      }
+
+
+
       // secondary function for the 'HOG_matrix' function
       //
 
@@ -2351,29 +2398,9 @@ namespace oimageR {
 
       arma::mat HOG_matrix(arma::mat& x, int height, int width, int n_divs = 3, int n_bins = 6, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
         arma::mat out(x.n_rows, n_divs * n_divs * n_bins);
 
-        unsigned int i,j;
-
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(out, width, height, x, n_bins, n_divs) private(i,j)
-        #endif
-        for (i = 0; i < out.n_rows; i++) {
-
-          arma::rowvec tmp_hog = inner_hog_mat(x, i, height, width, n_divs, n_bins);
-
-          for (j = 0; j < tmp_hog.n_elem; j++) {
-
-            #ifdef _OPENMP
-            #pragma omp atomic write
-            #endif
-            out(i,j) = tmp_hog(j);
-          }
-        }
+        hog_each_image(out, threads, [&](unsigned int i) { return inner_hog_mat(x, i, height, width, n_divs, n_bins); });
 
         return(out);
       }
@@ -2396,29 +2423,9 @@ namespace oimageR {
 
       arma::mat HOG_array(arma::cube& x, int n_divs = 3, int n_bins = 6, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
         arma::mat out(x.n_slices, n_divs * n_divs * n_bins);
 
-        unsigned int i,j;
-
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(out, n_bins, n_divs, x) private(i,j)
-        #endif
-        for (i = 0; i < out.n_rows; i++) {
-
-          arma::rowvec tmp_hog = inner_hog_array(x, n_divs, n_bins, i);
-
-          for (j = 0; j < tmp_hog.n_elem; j++) {
-
-            #ifdef _OPENMP
-            #pragma omp atomic write
-            #endif
-            out(i,j) = tmp_hog(j);
-          }
-        }
+        hog_each_image(out, threads, [&](unsigned int i) { return inner_hog_array(x, n_divs, n_bins, i); });
 
         return(out);
       }
@@ -2543,35 +2550,19 @@ namespace oimageR {
 
 
 
-      // This function is a secondary function of the 'dct_2d'
+      // the first 'n_coef' coefficients of the discrete cosine transform of each row of x  [ DCT-II, https://en.wikipedia.org/wiki/Discrete_cosine_transform ]
       //
 
-      arma::vec func_dct(arma::vec x) {
+      arma::mat dct_rows(const arma::mat& x, int n_coef) {
 
-        arma::vec res(x.n_elem);
+        arma::mat cosines(x.n_cols, n_coef);
 
-        for (unsigned int k = 0; k < x.n_elem; k++) {
+        for (int k = 0; k < n_coef; k++) {
 
-          res(k) = arma::accu( x.t() * cos(arma::datum::pi / x.n_elem * (UtilF.seq_rcpp(x.n_elem) + 0.5) * k));
+          cosines.col(k) = cos(arma::datum::pi / x.n_cols * (UtilF.seq_rcpp(x.n_cols) + 0.5) * k);
         }
 
-        return(res);
-      }
-
-
-      // discrete cosine transform  [ The DCT-II is probably the most commonly used form , https://en.wikipedia.org/wiki/Discrete_cosine_transform ]
-      //
-
-      arma::mat dct_2d(arma::mat x) {
-
-        arma::mat out(size(x), arma::fill::zeros);
-
-        for (unsigned int i = 0; i < out.n_rows; i++) {
-
-          out.row(i) = arma::conv_to< arma::rowvec >::from(func_dct(arma::conv_to< arma::vec >::from(x.row(i))));
-        }
-
-        return(out);
+        return x * cosines;
       }
 
 
@@ -2594,11 +2585,9 @@ namespace oimageR {
           resiz = UtilF.resize_bilinear_rcpp(gray_image, img_size, img_size);
         }
 
-        arma::mat dcost_cols = dct_2d(resiz.t());               // dct column-wise
+        arma::mat dcost_cols = dct_rows(resiz.t(), hash_size);               // dct column-wise
 
-        arma::mat dcost_rows = dct_2d(dcost_cols.t());            // dct row-wise
-
-        arma::mat dctlowfreq = dcost_rows(arma::span(0, hash_size-1), arma::span(0, hash_size-1));
+        arma::mat dctlowfreq = dct_rows(dcost_cols.t(), hash_size);          // dct row-wise [ only the low frequencies are needed ]
 
         float med = arma::as_scalar(median(arma::vectorise(dctlowfreq)));
 
@@ -2639,11 +2628,9 @@ namespace oimageR {
           resiz = UtilF.resize_bilinear_rcpp(gray_image, img_size, img_size);
         }
 
-        arma::mat dcost_cols = dct_2d(resiz.t());               // dct column-wise
+        arma::mat dcost_cols = dct_rows(resiz.t(), hash_size);               // dct column-wise
 
-        arma::mat dcost_rows = dct_2d(dcost_cols.t());            // dct row-wise
-
-        arma::mat dctlowfreq = dcost_rows(arma::span(0, hash_size-1), arma::span(0, hash_size-1));
+        arma::mat dctlowfreq = dct_rows(dcost_cols.t(), hash_size);          // dct row-wise [ only the low frequencies are needed ]
 
         float med = arma::as_scalar(median(arma::vectorise(dctlowfreq)));
 

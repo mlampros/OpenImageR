@@ -46,6 +46,8 @@ This function takes either a matrix, array or a folder and returns either the bi
 }
 \details{
 This function calculates the binary hash or the hexadecimal hash for various types of objects.
+
+A folder can include gray, RGB and RGBA images (the transparency is ignored) of type .png, .jpeg, .jpg, .tiff or .tif, in upper or lower case. All images of the folder must have the same size.
 }
 \examples{
 

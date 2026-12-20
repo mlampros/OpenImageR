@@ -5,6 +5,10 @@
 * I fixed the *"nearest"* method of the *'resizeImage()'* function, which is also used by the *'Augmentation()'* and the hash functions: the last row and column of the image are no longer replaced by the ones before them, images with a single row or column work, and there are no more warnings about the *'width'* or *'height'*. **Results can change**: each output pixel is now the input pixel at its centre, therefore resized images and hashes that use *resize = "nearest"* can differ from the previous versions.
 * I fixed the *'hash_apply()'* function: it no longer ends the R session with more than one thread, with missing values or with a *'hash_size'* below 1, and *mode = "hash"* now uses the threads. The *'hash_size'* is compared with the size of the images (it was compared with their number), and *'rows'* times *'columns'* has to be equal to the number of columns of the input matrix.
 * The hash strings of *'average_hash()'*, *'dhash()'*, *'phash()'* and *'hash_apply()'* now include all bits. **Results can change**: the strings are longer if the square of *'hash_size'* is not a multiple of 8 (a *'hash_size'* of 4 or 8 gives strings of the same length as before).
+* I fixed the *'HOG()'* and *'HOG_apply()'* functions for missing values (they gave an error or ended the R session): a missing pixel now gives a missing value in the first orientation of the cells next to it, all other cells keep their values.
+* The *'HOG_apply()'* and *'hash_apply()'* functions now read folders with gray, RGB and RGBA images, also if the types differ or the file extensions are in upper case, and they name the files that are not images or that have a different size.
+* The *'average_hash()'*, *'phash()'* and *'dhash()'* functions now accept a data frame, as documented, and give a clear error for an invalid *'MODE'*.
+* The *'phash'* method is faster, because the cosines are computed only once per image. The hashes do not change.
 
 
 ## OpenImageR 1.3.0

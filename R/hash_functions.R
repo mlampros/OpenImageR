@@ -31,6 +31,8 @@ average_hash = function(gray_image, hash_size = 8, MODE = 'hash', resize = 'near
 
   if (!resize %in% c('nearest', 'bilinear')) stop('invalid resizing method')
   if (length(dim(gray_image)) != 2 || sum(dim(gray_image)) == 0) stop('the image should be a non empty 2-dimensional matrix or data frame)')
+  if (!MODE %in% c('hash', 'binary')) stop("invalid MODE, use one of 'hash', 'binary'")
+  if (inherits(gray_image, 'data.frame')) gray_image = as.matrix(gray_image)
   if (hash_size >= nrow(gray_image) || hash_size >= ncol(gray_image)) stop('the hash size should be less than the original dimensions of the image')
 
   if (MODE == 'hash') {
@@ -78,6 +80,8 @@ phash = function(gray_image, hash_size = 8, highfreq_factor = 4, MODE = 'hash', 
 
   if (!resize %in% c('nearest', 'bilinear')) stop('invalid resizing method')
   if (length(dim(gray_image)) != 2 || sum(dim(gray_image)) == 0) stop('the image should be a non empty 2-dimensional matrix or data frame)')
+  if (!MODE %in% c('hash', 'binary')) stop("invalid MODE, use one of 'hash', 'binary'")
+  if (inherits(gray_image, 'data.frame')) gray_image = as.matrix(gray_image)
   if (hash_size * highfreq_factor >= nrow(gray_image) || hash_size * highfreq_factor >= ncol(gray_image)) stop('the hash_size * highfreq_factor should be less than the original dimensions of the image')
 
   if (MODE == 'hash') {
@@ -124,6 +128,8 @@ dhash = function(gray_image, hash_size = 8, MODE = 'hash', resize = 'nearest') {
 
   if (!resize %in% c('nearest', 'bilinear')) stop('invalid resizing method')
   if (length(dim(gray_image)) != 2 || sum(dim(gray_image)) == 0) stop('the image should be a non empty 2-dimensional matrix or data frame)')
+  if (!MODE %in% c('hash', 'binary')) stop("invalid MODE, use one of 'hash', 'binary'")
+  if (inherits(gray_image, 'data.frame')) gray_image = as.matrix(gray_image)
   if (hash_size + 1 >= nrow(gray_image) || hash_size + 1 >= ncol(gray_image)) stop('the hash size + 1 should be less than the original dimensions of the image')
 
   if (MODE == 'hash') {
@@ -208,6 +214,8 @@ switch_hashing = function(object, width, height, hash_size, highfreq_factor, met
 #' the rows of the output matrix), the 2nd sublist is a matrix (if mode = 'binary') or a character vector (if mode = 'hex_hash').
 #' @details
 #' This function calculates the binary hash or the hexadecimal hash for various types of objects.
+#'
+#' A folder can include gray, RGB and RGBA images (the transparency is ignored) of type .png, .jpeg, .jpg, .tiff or .tif, in upper or lower case. All images of the folder must have the same size.
 #' @export
 #' @examples
 #'
@@ -247,13 +255,7 @@ hash_apply = function(object, rows = 28, columns = 28, hash_size = 8, highfreq_f
 
     lst_files = list.files(object)
 
-    flag_type = unlist(strsplit(lst_files[1], '[.]'))[length(unlist(strsplit(lst_files[1], '[.]')))]
-
-    if (!flag_type %in% c("png", "jpg", "jpeg", "tiff", "tif", "TIFF", "TIF")) stop('supported image types are .png, .jpeg, .jpg, .tiff (or .tif, .TIFF, .TIF)')
-
-    tmp_lst = lapply(1:length(lst_files), function(y) func_transform(lst_files[y], object, flag_type, T))
-
-    conv_to_array = list_2array_convert(tmp_lst)
+    conv_to_array = read_image_folder(object, lst_files)
 
     tmp_out = switch_hashing(conv_to_array, columns, rows, hash_size, highfreq_factor, method, mode, threads, resize)
 

@@ -23,6 +23,9 @@ The main purpose of the function is to create a vector of features, which can be
 }
 \details{
 This function takes either a matrix, a data frame or a 3-dimensional array (where the third dimension is equal to 3) and returns a vector with the HOG-descriptors (histogram of oriented gradients).
+
+A missing pixel (NA, NaN) gives a missing value in the first orientation of each cell that includes the pixel or one of its (up to 8) neighbours. The other orientations of these
+cells do not include the missing gradients, and all other cells are not affected. An infinite pixel gives missing or infinite values in the same cells.
 }
 \examples{
 
