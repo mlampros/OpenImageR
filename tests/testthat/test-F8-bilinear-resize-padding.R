@@ -177,6 +177,48 @@ testthat::test_that("images with a maximum of at most 1.0 are multiplied by 255,
 })
 
 
+testthat::test_that("an infinite or too big size of a bilinear resize is an error", {
+
+  m = matrix(20 * (1:12), 3, 4)
+
+  for (image in list(m, array(m, c(3, 4, 3)))) {
+
+    for (size in c(Inf, 1e20, 2^64)) {
+
+      testthat::expect_error(resizeImage(image, size, 3, 'bilinear'), 'between 1 and 2147483647')
+      testthat::expect_error(resizeImage(image, 3, size, 'bilinear'), 'between 1 and 2147483647')
+    }
+
+    for (size in c(NA, -Inf, 0, 1 - 1e-9)) {
+
+      testthat::expect_error(resizeImage(image, size, 3, 'bilinear'))
+      testthat::expect_error(resizeImage(image, 3, size, 'bilinear'))
+    }
+
+    testthat::expect_identical(dim(resizeImage(image, 1, 3, 'bilinear'))[1:2], c(1L, 3L))
+    testthat::expect_identical(dim(resizeImage(image, 3, 1, 'bilinear'))[1:2], c(3L, 1L))
+    testthat::expect_identical(dim(resizeImage(image, 1e5, 1, 'bilinear'))[1:2], c(100000L, 1L))
+  }
+})
+
+
+testthat::test_that("the first size above the limit of a bilinear resize is an error", {
+
+  m = matrix(20 * (1:12), 3, 4)
+
+  # without the check of the size this would allocate many GB, therefore it runs only if the check exists
+
+  message_inf = tryCatch({ resizeImage(m, Inf, 3, 'bilinear'); '' }, error = function(e) conditionMessage(e))
+  testthat::skip_if_not(grepl('between 1 and 2147483647', message_inf), 'the size is not checked')
+
+  for (image in list(m, array(m, c(3, 4, 3)))) {
+
+    testthat::expect_error(resizeImage(image, 2^31, 3, 'bilinear'), 'between 1 and 2147483647')
+    testthat::expect_error(resizeImage(image, 3, 2^31, 'bilinear'), 'between 1 and 2147483647')
+  }
+})
+
+
 testthat::test_that("the threads of hash_apply() give identical results with a bilinear resize", {
 
   set.seed(8)

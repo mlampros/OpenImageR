@@ -821,16 +821,27 @@ namespace oimageR {
       }
 
 
+      // check the new size of a bilinear resize before it is converted to an integer ( a missing, infinite or too big value has no valid conversion )
+      // the upper limit is the biggest dimension of a matrix in R
+      // this function runs in OpenMP threads, therefore it must not call R ( Rcpp::warning, Rcpp::stop )
+      //
+
+      void check_bilinear_size(bool empty_image, double width, double height) {
+
+        const double max_size = 2147483647.0;
+
+        if (empty_image || !(width >= 1.0 && height >= 1.0 && width <= max_size && height <= max_size)) {
+          throw std::invalid_argument("the image must not be empty and the new width and height have to be between 1 and 2147483647");
+        }
+      }
+
+
       // main function for bilinear interpolation   [ output : matrix ]
       //
 
       arma::mat resize_bilinear_rcpp(const arma::mat& image, double width, double height) {
 
-        // this function runs in OpenMP threads, therefore it must not call R ( Rcpp::warning, Rcpp::stop )
-
-        if (image.is_empty() || !(width >= 1.0 && height >= 1.0)) {
-          throw std::invalid_argument("the image must not be empty and the new width and height have to be at least 1");
-        }
+        check_bilinear_size(image.is_empty(), width, height);
 
         arma::uvec row_lower, col_lower;
         arma::vec row_weight, col_weight;
@@ -866,6 +877,8 @@ namespace oimageR {
       //
 
       arma::cube bilinear_array(const arma::cube& image, double width, double height) {
+
+        check_bilinear_size(image.is_empty(), width, height);            // before the output is allocated
 
         arma::cube cube_out(width, height, 3);
 
