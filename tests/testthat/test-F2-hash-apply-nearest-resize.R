@@ -302,11 +302,33 @@ testthat::test_that("mode = 'hash' uses the threads as mode = 'binary' does", {
   testthat::skip_on_cran()
   testthat::skip_if(isTRUE(parallel::detectCores() < 4), "needs 4 cores")
 
-  x = make_images(400, 32, 32, seed = 4)
+  # average_hash: its time does not depend on the speed of the DCT of phash
 
-  elapsed = function(mode) min(replicate(3, system.time(quiet(x, 32, 32, 8, 4, 'phash', mode, 4))[['elapsed']]))
+  x = make_images(1000, 64, 64, seed = 4)
 
-  testthat::expect_lt(elapsed('hash') / elapsed('binary'), 2)
+  times = function(mode, threads) {
+
+    s = system.time(quiet(x, 64, 64, 8, 4, 'average_hash', mode, threads))
+    c(elapsed = s[['elapsed']], cpu = s[['user.self']] + s[['sys.self']])
+  }
+
+  # the four cases in turns, so that other work on the machine slows all of them down; the best of 5 of each
+
+  runs = replicate(5, rbind(binary_1 = times('binary', 1), binary_4 = times('binary', 4),
+                            hash_1 = times('hash', 1), hash_4 = times('hash', 4)), simplify = FALSE)
+  best = Reduce(pmin, runs)
+
+  # both skips are decided from the reference case (mode = 'binary') only
+
+  testthat::skip_if(best['binary_1', 'elapsed'] > 1.5 * best['binary_1', 'cpu'], 'the machine is too busy')
+
+  gain_binary = 1 - best['binary_4', 'elapsed'] / best['binary_1', 'elapsed']
+  testthat::skip_if(gain_binary < 0.4, 'the machine is too busy to show an effect of the threads')
+
+  # the former code hashed the images one after the other in mode = 'hash': no gain at all
+
+  gain_hash = 1 - best['hash_4', 'elapsed'] / best['hash_1', 'elapsed']
+  testthat::expect_gt(gain_hash, gain_binary / 2)
 })
 
 
