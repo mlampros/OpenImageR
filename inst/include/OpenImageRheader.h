@@ -473,6 +473,9 @@ namespace oimageR {
         int COLS = spix_labels.n_cols;
 
         arma::Mat<int> boxes(4, labels.size());
+        if (labels.empty()) {                                            // a row of a matrix without columns starts at a null pointer ( undefined behaviour in fill() )
+          return boxes;
+        }
         boxes.row(0).fill(ROWS);
         boxes.row(1).fill(-1);
         boxes.row(2).fill(COLS);
@@ -623,6 +626,10 @@ namespace oimageR {
 
         std::sort(subset.begin(), subset.end());
         subset.erase(std::unique(subset.begin(), subset.end()), subset.end());
+
+        if (subset.empty()) {                                            // an empty subset or only missing values: no label to look for
+          Rcpp::stop("None of the labels in 'superpixel_subset' exists in the input matrix!");
+        }
 
         arma::Mat<int> boxes = label_boxes(spix_labels, subset);
 

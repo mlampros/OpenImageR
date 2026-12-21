@@ -168,6 +168,29 @@ testthat::test_that("superpixel_bbox_subset() gives a clear error if the subset 
 })
 
 
+testthat::test_that("superpixel_bbox_subset() stops before the search if no label is left (empty subset or only NA)", {
+
+  # 0, 1 and 2 values in the subset, none of them a label to look for: the same error as before, and no step from the
+  # null data pointer of an empty matrix (undefined behaviour that the UBSan builds report)
+
+  msg = "None of the labels in 'superpixel_subset' exists in the input matrix!"
+  for (m in list(matrix(0:3 + 0, 2, 2), matrix(5, 1, 1), matrix(c(1, NA), 1, 2))) {
+    testthat::expect_error(superpixel_bbox_subset(m, numeric(0)), msg, fixed = TRUE)
+    testthat::expect_error(superpixel_bbox_subset(m, integer(0)), msg, fixed = TRUE)
+    testthat::expect_error(superpixel_bbox_subset(m, NA_real_), msg, fixed = TRUE)
+    testthat::expect_error(superpixel_bbox_subset(m, c(NA_real_, NaN)), msg, fixed = TRUE)
+    testthat::expect_error(superpixel_bbox_subset(m, c(NA_real_, 99)), msg, fixed = TRUE)
+  }
+
+  # one label left after the missing values are removed: the box of this label, as before
+
+  m = matrix(0:3 + 0, 2, 2)
+  testthat::expect_warning(res <- superpixel_bbox_subset(m, c(NA_real_, 3)), "NA")
+  testthat::expect_equal(as.vector(res), c(2, 2, 2, 2, 1, 1))
+  testthat::expect_equal(as.vector(superpixel_bbox_subset(matrix(5, 1, 1), 5)), c(1, 1, 1, 1, 1, 1))
+})
+
+
 testthat::test_that("superpixel_bbox_subset() warns if only some of the labels exist and returns the box of the others", {
 
   m = matrix(c(0, 1, 2, NA), 2, 2)
