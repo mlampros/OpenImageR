@@ -12,6 +12,9 @@
 #' @return a numeric vector
 #' @details
 #' This function takes either a matrix, a data frame or a 3-dimensional array (where the third dimension is equal to 3) and returns a vector with the HOG-descriptors (histogram of oriented gradients).
+#'
+#' A missing pixel (NA, NaN) gives a missing value in the first orientation of each cell that includes the pixel or one of its (up to 8) neighbours. The other orientations of these
+#' cells do not include the missing gradients, and all other cells are not affected. An infinite pixel gives missing or infinite values in the same cells.
 #' @export
 #' @examples
 #'
@@ -78,10 +81,60 @@ func_transform = function(image, folder_path, flag_type, RGB_2gray = F) {
 
   if (RGB_2gray) {
 
-    img = rgb_2gray(img)
+    if (length(dim(img)) == 3) {
+
+      channels = dim(img)[3]                                                     # the last of 2 or 4 channels is the transparency (a .jpeg has none, its 4 channels are CMYK)
+
+      if (channels <= 2) {
+
+        img = matrix(img[, , 1], nrow(img), ncol(img))}
+
+      else {
+
+        if (channels == 4 && !flag_type %in% c('jpg', 'jpeg')) img = img[, , 1:3, drop = FALSE]
+
+        img = rgb_2gray(img)
+      }
+    }
   }
 
   return(img)
+}
+
+
+
+# type of an image file ('png', 'jpg' or 'tiff'), based on its first two bytes (NA if it is not one of them)
+
+
+image_file_type = function(path) {
+
+  if (dir.exists(path)) return(NA_character_)
+
+  first_bytes = paste(as.character(readBin(path, what = 'raw', n = 2)), collapse = '')
+
+  switch(first_bytes, '8950' = 'png', 'ffd8' = 'jpg', '4949' = , '4d4d' = 'tiff', NA_character_)
+}
+
+
+
+# read the images of a folder as gray images to an array (secondary function for HOG_apply and hash_apply)
+
+
+read_image_folder = function(folder_path, files) {
+
+  if (!any(tolower(tools::file_ext(files)) %in% c('png', 'jpg', 'jpeg', 'tiff', 'tif'))) stop('supported image types are .png, .jpeg, .jpg, .tiff (or .tif), in upper or lower case')
+
+  types = vapply(paste0(folder_path, files), image_file_type, character(1), USE.NAMES = FALSE)
+
+  if (anyNA(types)) stop(paste0("these files of the folder are not .png, .jpeg or .tiff images: ", paste(files[is.na(types)], collapse = ', ')))
+
+  images = lapply(seq_along(files), function(i) func_transform(files[i], folder_path, types[i], TRUE))
+
+  same_size = vapply(images, function(img) identical(dim(img), dim(images[[1]])), logical(1))
+
+  if (!all(same_size)) stop(paste0("all images of the folder must have the same size, these files differ from '", files[1], "': ", paste(files[!same_size], collapse = ', ')))
+
+  return(list_2array_convert(images))
 }
 
 
@@ -101,6 +154,11 @@ func_transform = function(image, folder_path, flag_type, RGB_2gray = F) {
 #' @details
 #' This function takes as input either a matrix, a data frame, a 3-dimensional array (where the third dimension is equal to 3) or a character path to a folder of files (images). It returns the HOG-descriptors
 #' (histogram of oriented gradients) for each row (if matrix or data frame), for each array-slice (if array) or for each file (if path to a folder of images).
+#'
+#' A folder can include gray, RGB and RGBA images (the transparency is ignored) of type .png, .jpeg, .jpg, .tiff or .tif, in upper or lower case. All images of the folder must have the same size.
+#'
+#' A missing pixel (NA, NaN) gives a missing value in the first orientation of each cell that includes the pixel or one of its (up to 8) neighbours. The other orientations of these
+#' cells do not include the missing gradients, and all other cells are not affected. An infinite pixel gives missing or infinite values in the same cells.
 #' @export
 #' @examples
 #'
@@ -141,13 +199,7 @@ HOG_apply = function(object, cells = 3, orientations = 6, rows = NULL, columns =
 
     lst_files = list.files(object)
 
-    flag_type = unlist(strsplit(lst_files[1], '[.]'))[length(unlist(strsplit(lst_files[1], '[.]')))]
-
-    if (!flag_type %in% c("png", "jpg", "jpeg", "tiff", "tif", "TIFF", "TIF")) stop('supported image types are .png, .jpeg, .jpg, .tiff (or .tif, .TIFF, .TIF)')
-
-    tmp_lst = lapply(1:length(lst_files), function(y) func_transform(lst_files[y], object, flag_type, T))
-
-    conv_to_array = list_2array_convert(tmp_lst)
+    conv_to_array = read_image_folder(object, lst_files)
 
     tmp_out = HOG_array(conv_to_array, n_divs = cells, n_bins = orientations, threads = threads)
 

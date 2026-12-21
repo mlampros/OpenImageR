@@ -31,7 +31,7 @@ gaussian_kernel = function(xy_length = 2, sigma = 1.0, range_gauss = 2) {
 #' @param data a matrix
 #' @param min_value the new minimum value for the input \emph{data}
 #' @param max_value the new maximum value for the input \emph{data}
-#' @return a matrix
+#' @return a matrix. If all values of the input \emph{data} are equal then all values of the output are equal to \emph{min_value}
 #' @export
 #' @examples
 #'
@@ -48,7 +48,9 @@ norm_matrix_range = function(data, min_value = -1, max_value = 1) {
   }
 
   MIN = min(data)
-  data = (data - MIN) / (max(data) - MIN)
+  data_rng = max(data) - MIN
+  if (isTRUE(data_rng == 0)) data_rng = 1                    # constant matrix ( 0 / 0 gives NaN )
+  data = (data - MIN) / data_rng
   rng = min_value - max_value
   out = min_value - data * rng
 
@@ -101,7 +103,14 @@ switch_filter = function(kernel, conv_mod, gaussian_dims = 5, sigma = 1.0, lapla
 
   if (kernel == 'LoG') {                  # a discrete kernel approximation for laplacian of Gaussian for a sigma of 1.4, http://homepages.inf.ed.ac.uk/rbf/HIPR2/log.htm
 
-    gaus_kern = norm_matrix_range(gaussian_kernel(gaussian_dims, sigma, range_gauss = 2), 0.0, 255.0)        # pixels between 0 and 255  (by default)
+    gaus_kern = gaussian_kernel(gaussian_dims, sigma, range_gauss = range_gauss)
+
+    if (!isTRUE(max(gaus_kern) > min(gaus_kern))) {
+
+      stop("the 'LoG' method needs a gaussian filter with different weights: use a 'gaussian_dims' of at least 3 and values of 'sigma' and 'range_gauss' of a similar size", call. = F)
+    }
+
+    gaus_kern = norm_matrix_range(gaus_kern, 0.0, 255.0)        # pixels between 0 and 255  (by default)
 
     lapl_kern = laplacian_kernels(laplacian_type)
 
@@ -153,7 +162,7 @@ switch_filter = function(kernel, conv_mod, gaussian_dims = 5, sigma = 1.0, lapla
 func_chech_range = function(image) {
   
   if (inherits(image, 'matrix')) {
-    if ((max(image) != 1.0 || min(image) != 0.0)) {
+    if (!isTRUE(max(image) == 1.0 && min(image) == 0.0)) {                # isTRUE() because of missing values
       image = Normalize_matrix(image)
     }
   } else if (inherits(image, 'array') && dim(image)[3] == 3) {
@@ -183,6 +192,9 @@ func_chech_range = function(image) {
 #' @details
 #' This function takes either a matrix or a 3-dimensional array (where the third dimension is equal to 3) and it performs edge detection using one of the following filters : 'Frei_chen', 'LoG' (Laplacian of Gaussian),
 #' 'Prewitt', 'Roberts_cross', 'Scharr', 'Sobel'
+#'
+#' The parameters \emph{gaussian_dims}, \emph{sigma}, \emph{range_gauss} and \emph{laplacian_type} are used only by the 'LoG' method. The weights of the gaussian filter
+#' are computed at \emph{gaussian_dims} equally spaced positions from \emph{-range_gauss} to \emph{range_gauss}, therefore \emph{gaussian_dims} must be at least 3.
 #' @export
 #' @examples
 #'
@@ -598,13 +610,15 @@ cropImage = function(image, new_width, new_height, type = 'equal_spaced') {
 #' Rotate an image by angle using the 'nearest' or 'bilinear' method
 #'
 #' @param image matrix, data frame or 3-dimensional array where the third dimension is equal to 3
-#' @param angle specifies the number of degrees
+#' @param angle specifies the number of degrees (between 0 and 360). The image is rotated counter-clockwise
 #' @param method a string specifying the interpolation method when rotating an image ( 'nearest', 'bilinear' )
-#' @param mode one of 'full', 'same' (same indicates that the ouput image will have the same dimensions with initial image)
+#' @param mode one of 'full', 'same' (same indicates that the ouput image will have the same dimensions with initial image, full that the output image is as big as necessary to include the whole rotated image)
 #' @param threads the number of cores to run in parallel
 #' @return depending on the input, either a matrix or an array
 #' @details
-#' This function rotates an image by a user-specified angle
+#' This function rotates an image counter-clockwise around its centre by a user-specified angle. The output pixels outside of the rotated image are 0.
+#'
+#' The \code{\link{rotateFixed}} function rotates in the opposite direction (clockwise): for an angle of 90, 180 or 270 degrees \emph{rotateImage(image, angle, mode = 'full')} is equal to \emph{rotateFixed(image, 360 - angle)}.
 #' @export
 #' @examples
 #'
@@ -653,10 +667,12 @@ rotateImage = function(image, angle, method = 'nearest', mode = 'same', threads 
 #' Rotate an image by 90, 180, 270 degrees
 #'
 #' @param image matrix, data frame or 3-dimensional array where the third dimension is equal to 3
-#' @param angle one of 90, 180 and 270 degrees
+#' @param angle one of 90, 180 and 270 degrees. The image is rotated clockwise
 #' @return depending on the input, either a matrix or an array
 #' @details
 #' This function is faster than the rotateImage function as it rotates an image for specific angles (90, 180 or 270 degrees).
+#'
+#' It rotates clockwise, whereas the \code{\link{rotateImage}} function rotates counter-clockwise.
 #' @export
 #' @examples
 #'
@@ -731,11 +747,17 @@ sec_resiz_array = function(image, flag = T) {
 #' @param width a number specifying the new width of the image. Corresponds to the image-rows.
 #' @param height a number specifying the new height of the image. Corresponds to the image-columns.
 #' @param method one of 'nearest', 'bilinear'
-#' @param normalize_pixels a boolean. If TRUE, then the output pixel values will be divided by 255.0
+#' @param normalize_pixels a boolean. If TRUE, then the output pixel values will be divided by 255.0 (see the details for the range of the output)
 #' @return depending on the input, either a matrix or an array
 #' @author Lampros Mouselimis
 #' @details
 #' This function down- or upsamples an image using the 'nearest neighbors' or the 'bilinear' method
+#'
+#' If the maximum value of the image is at most 1.0, then the pixel values are multiplied by 255.0 before the image is resized. Therefore an image with values between 0 and 1 is returned with values between 0 and 255, and
+#' \emph{normalize_pixels = TRUE} returns it with values between 0 and 1. This is also the case for an image in the range 0 to 255 that has no value above 1.0 (for instance a mask with the values 0 and 1). An image with a maximum
+#' above 1.0 keeps its values, and \emph{normalize_pixels = TRUE} divides them by 255.0.
+#'
+#' The 'bilinear' method interpolates between the centres of the pixels, therefore the output values are always inside the range of the input values (after the multiplication by 255.0, if there is one).
 #' @export
 #' @examples
 #'
@@ -848,7 +870,7 @@ flipImage = function(image, mode = 'horizontal') {
 #'
 #' this function performs zca-whitening to a 2- or 3- dimensional image
 #' @param image a matrix, data frame or 3-dimensional array where the third dimension is equal to 3
-#' @param k an integer specifying the number of components to keep when svd is performed (reduced dimension representation of the data)
+#' @param k an integer specifying the number of components to keep when svd is performed (reduced dimension representation of the data). It can be at most equal to the number of rows of the image
 #' @param epsilon a float specifying the regularization parameter
 #' @return a matrix or 3-dimensional array where the third dimension is equal to 3
 #' @details
@@ -873,13 +895,13 @@ ZCAwhiten = function(image, k, epsilon) {
 
   if (inherits(image, 'matrix')) {
 
-    if (k < 1 || k > ncol(image)) stop('k should be greater or equal to 1 and less than ncol(image) + 1')
+    if (k < 1 || k > nrow(image)) stop('k should be greater or equal to 1 and less than nrow(image) + 1')
 
     res = zca_whitening(image, k, epsilon)
   }
   else if (all(c(inherits(image, 'array'), !is.na(dim(image)[3]), dim(image)[3] == 3))) {
 
-    if (k < 1 || k > ncol(image[,,1])) stop('k should be greater or equal to 1 and less than ncol(image) + 1 of each array slice')
+    if (k < 1 || k > nrow(image)) stop('k should be greater or equal to 1 and less than nrow(image) + 1 of each array slice')
     res = zca_whiten_cube(image, k, epsilon)
   }
   else {
@@ -906,7 +928,7 @@ ZCAwhiten = function(image, k, epsilon) {
 #' @return a matrix or 3-dimensional array where the third dimension is equal to 3
 #' @details
 #' This function utilizes a kernel to perform delation or erosion. The first value of the vector indicates the number of rows of the kernel, whereas
-#' the second value indicates the number of columns.
+#' the second value indicates the number of columns. The kernel is centred on the pixel, see the details of the \code{dilationErosion} function.
 #' @keywords internal
 #' @export
 #' @examples
@@ -968,7 +990,9 @@ delationErosion = function(image, Filter, method = 'delation', threads = 1) {
 #' @return a matrix or 3-dimensional array where the third dimension is equal to 3
 #' @details
 #' This function utilizes a kernel to perform dilation or erosion. The first value of the vector indicates the number of rows of the kernel, whereas
-#' the second value indicates the number of columns.
+#' the second value indicates the number of columns. The kernel is centred on the pixel. If the number of rows (or columns) of the kernel is even then
+#' the erosion uses one more row (or column) after the pixel than before it, and the dilation one more before the pixel than after it.
+#' Pixels outside of the image count as 0 for the dilation. For the erosion they count as 1 if the maximum of the image is at most 1, otherwise as 255.
 #' @export
 #' @examples
 #'
@@ -1125,13 +1149,30 @@ List_2_Array = function(data, verbose = FALSE) {
 
 
 
+# secondary function for the Augmentation function : it checks that a crop sequence is inside the image and
+# returns the indices beginning at 0, as they are used in C++
+
+crop_indices = function(crop_seq, image_size, name) {
+
+  if (is.null(crop_seq)) return(numeric(0))
+
+  if (!is.numeric(crop_seq) || anyNA(crop_seq) || any(crop_seq < 1) || any(crop_seq >= image_size + 1)) {
+
+    stop(paste0('the values of the ', name, ' sequence should be between 1 and ', image_size), call. = F)
+  }
+
+  return(trunc(crop_seq) - 1)
+}
+
+
+
 #' image augmentations of a matrix, data frame, array or a list of 3-dimensional arrays (where the third dimension is equal to 3)
 #'
 #'
 #' @param image a matrix, data frame, array or list of 3-dimensional arrays where the third dimension is equal to 3
 #' @param flip_mode a character string ('horizontal', 'vertical')
-#' @param crop_width an integer specifying the new width of the image, after the image is cropped. Corresponds to the image-rows.
-#' @param crop_height an integer specifying the new height of the image, after the image is cropped. Corresponds to the image-columns.
+#' @param crop_width a sequence with the image-rows to keep when the image is cropped, for instance 1:50 for the first 50 rows (as in the \code{\link{cropImage}} function with type = 'user_defined')
+#' @param crop_height a sequence with the image-columns to keep when the image is cropped, for instance 1:50 for the first 50 columns
 #' @param resiz_width an integer specifying the new width of the image, after the image is resized. Corresponds to the image-rows.
 #' @param resiz_height an integer specifying the new height of the image, after the image is resized. Corresponds to the image-columns.
 #' @param resiz_method a string specifying the interpolation method when resizing an image ('nearest', 'bilinear')
@@ -1139,9 +1180,9 @@ List_2_Array = function(data, verbose = FALSE) {
 #' @param shift_cols a positive or negative integer specifying the direction that the columns should be shifted
 #' @param rotate_angle an integer specifying the rotation angle of the image
 #' @param rotate_method a string specifying the interpolation method when rotating an image ('nearest', 'bilinear')
-#' @param zca_comps an integer specifying the number of components to keep by zca whitening, when svd is performed
+#' @param zca_comps an integer specifying the number of components to keep by zca whitening, when svd is performed. It can be at most equal to the number of image-rows after the image is cropped and resized
 #' @param zca_epsilon a float specifying the regularization parameter by zca whitening
-#' @param image_thresh the threshold parameter, by image thresholding, should be between 0 and 1 if the data is normalized or between 0-255 otherwise
+#' @param image_thresh the threshold parameter, by image thresholding, should be between 0 and 1 if the data is normalized or between 0-255 otherwise. Pixel values above the threshold become 1 and all others 0 (as in the \code{\link{image_thresholding}} function)
 #' @param padded_value either a numeric value or a numeric vector of length equal to N of an N-dimensional array. If it's not equal to 0 then the values of the shifted rows or columns will be filled with the user-defined padded_value. Applies only to the shift_rows and shift_cols parameters.
 #' @param verbose a boolean (TRUE, FALSE). If TRUE, then the total time of the preprocessing task will be printed.
 #' @return the output is of the same type with the input (in case of a data frame it returns a matrix)
@@ -1193,17 +1234,19 @@ Augmentation = function(image, flip_mode = NULL, crop_width = NULL, crop_height 
   if (inherits(image, 'data.frame')) image = as.matrix(image)
   if (ncol(image) <= length(crop_height) && inherits(image, c('data.frame', 'matrix', 'array'))) stop("the length of the crop_height sequence should be less than the initial height of the image")
   if (nrow(image) <= length(crop_width) && inherits(image, c('data.frame', 'matrix', 'array'))) stop("the length of the crop_width sequence should be less than the initial width of the image")
-  flag_comps = 0
-  if (inherits(image, c('data.frame', 'matrix', 'array'))) {
-    flag_comps = dim(image)[1] - 1}
+  image_rows = nrow(image)
+  image_cols = ncol(image)
   if (inherits(image, "list")) {
-    flag_comps = dim(image[[1]])[1] - 1
+    if (length(image) == 0 || sum(unlist(lapply(image, function(x) inherits(x, 'array') && dim(x)[3] == 3))) != length(image)) stop('the list should consist of 3-dimensional arrays where the third dimension is equal to 3')
+    image_rows = min(unlist(lapply(image, nrow)))                      # the images can differ in size and the arguments have to be valid for all of them
+    image_cols = min(unlist(lapply(image, ncol)))
   }
+  flag_comps = image_rows
   if (!is.null(crop_width)) flag_comps = length(crop_width)
   if (resiz_width != 0) flag_comps = resiz_width
   if (zca_comps > flag_comps) stop(paste('zca_comps should be greater or equal to 1 and less than or equal to', flag_comps, sep = ' '))
-  if (is.null(crop_height)) crop_height = numeric(0)
-  if (is.null(crop_width)) crop_width = numeric(0)
+  crop_height = crop_indices(crop_height, image_cols, 'crop_height')
+  crop_width = crop_indices(crop_width, image_rows, 'crop_width')
   if (!is.null(flip_mode) && !flip_mode %in% c("horizontal", "vertical")) stop("valid flip_mode is one of 'horizontal', 'vertical'")
   if (is.null(flip_mode)) flip_mode = ""
 
@@ -1240,7 +1283,6 @@ Augmentation = function(image, flip_mode = NULL, crop_width = NULL, crop_height 
 
   if (inherits(image, 'list')) {
 
-    if ( sum(unlist(lapply(image, function(x) inherits(x, 'array') && dim(x)[3] == 3))) != length(image) ) stop('the list should consist of 3-dimensional arrays where the third dimension is equal to 3')
     if ( sum(unlist(lapply(image, function(x) nrow(x) <= length(crop_width)))) ) stop('the length of the crop_width sequence should be less than or equal to the initial width of each of the images')
     if ( sum(unlist(lapply(image, function(x) ncol(x) <= length(crop_height)))) ) stop('the length of the crop_height sequence should be less than or equal to the initial height of each of the images')
 
@@ -1280,7 +1322,8 @@ Augmentation = function(image, flip_mode = NULL, crop_width = NULL, crop_height 
 #' @author Lampros Mouselimis
 #' @details
 #' This is a helper function which normalizes all pixel values of the object to the range between 0 and 1. The function takes either a vector, matrix, data frame or
-#' array as input and returns a normalized object of the same type (in case of data frame it returns a matrix).
+#' array as input and returns a normalized object of the same type (in case of data frame it returns a matrix). An array is normalized
+#' separately for each slice. If all values of a vector, matrix or slice are equal then they become 0.
 #' @export
 #' @examples
 #'
@@ -1314,7 +1357,10 @@ NormalizeObject = function(x) {
 
   if (is.vector(x, mode = 'numeric')) {
 
-    out = (x - min(x))/(max(x) - min(x))
+    rng = max(x) - min(x)
+    if (isTRUE(rng == 0)) rng = 1                            # constant vector ( 0 / 0 gives NaN )
+
+    out = (x - min(x))/rng
   }
   else if (inherits(x, 'matrix')) {
 

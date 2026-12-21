@@ -41,6 +41,9 @@ edge detection (Frei_chen, LoG, Prewitt, Roberts_cross, Scharr, Sobel)
 \details{
 This function takes either a matrix or a 3-dimensional array (where the third dimension is equal to 3) and it performs edge detection using one of the following filters : 'Frei_chen', 'LoG' (Laplacian of Gaussian),
 'Prewitt', 'Roberts_cross', 'Scharr', 'Sobel'
+
+The parameters \emph{gaussian_dims}, \emph{sigma}, \emph{range_gauss} and \emph{laplacian_type} are used only by the 'LoG' method. The weights of the gaussian filter
+are computed at \emph{gaussian_dims} equally spaced positions from \emph{-range_gauss} to \emph{range_gauss}, therefore \emph{gaussian_dims} must be at least 3.
 }
 \examples{
 

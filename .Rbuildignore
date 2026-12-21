@@ -4,3 +4,9 @@
 ^\.ccache$
 ^\.github$
 ^tic\.R$
+^CLAUDE\.md$
+^FINDINGS\.md$
+^PERF_BASELINE\.md$
+^REFACTOR\.md$
+^REVIEW\.md$
+^\.claude$

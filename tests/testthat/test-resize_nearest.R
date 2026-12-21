@@ -104,27 +104,27 @@ testthat::test_that("in case of height less than 1.0 the function returns an err
 
 
 
-testthat::test_that("the resizeImage() function gives multiple warnings in case of a 3-band image and method 'nearest'", {
+testthat::test_that("the resizeImage() function gives no warnings in case of a 3-band image and method 'nearest'", {
 
-  ROWS = 644         # for the dimensions that give the warning see the following issue: https://github.com/mlampros/OpenImageR/issues/21
+  ROWS = 644         # for these dimensions the function gave a warning, see the following issue: https://github.com/mlampros/OpenImageR/issues/21
   COLS = 969
   BANDS = 3
   resize_w_h = 8
 
   image_array = array(runif(ROWS * COLS * BANDS), dim = c(ROWS, COLS, BANDS))
 
-  testthat::expect_warning(resizeImage(image = image_array, width = resize_w_h, height = resize_w_h, method = 'nearest'))
+  testthat::expect_silent(resizeImage(image = image_array, width = resize_w_h, height = resize_w_h, method = 'nearest'))
 })
 
 
-testthat::test_that("the resizeImage() function gives warnings in case of a single-band image and method 'nearest", {
+testthat::test_that("the resizeImage() function gives no warnings in case of a single-band image and method 'nearest'", {
 
-  ROWS = 644        # for the dimensions that give the warning see the following issue: https://github.com/mlampros/OpenImageR/issues/21
+  ROWS = 644        # for these dimensions the function gave a warning, see the following issue: https://github.com/mlampros/OpenImageR/issues/21
   COLS = 969
   resize_w_h = 8
 
   image_matrix = matrix(runif(ROWS * COLS), nrow = ROWS, ncol = COLS)
 
-  testthat::expect_warning(resizeImage(image_matrix, width = resize_w_h, height = resize_w_h, method = 'nearest'))
+  testthat::expect_silent(resizeImage(image_matrix, width = resize_w_h, height = resize_w_h, method = 'nearest'))
 })
 

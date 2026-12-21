@@ -9,15 +9,15 @@
 #' @param gabor_columns a numeric value. Number of columns of the 2-D Gabor filter (an odd integer number, usually set to 39 depending on the image size)       ( gabor_filter_bank function )
 #' @param plot_data either TRUE or FALSE. If TRUE then data needed for plotting will be returned     ( gabor_filter_bank, gabor_feature_extraction functions )
 #' @param image a 2-dimensional image of type matrix    ( gabor_feature_extraction function )
-#' @param downsample_rows either NULL or a numeric value specifying the factor of downsampling along rows    ( gabor_feature_extraction function )
-#' @param downsample_cols either NULL or a numeric value specifying the factor of downsampling along columns    ( gabor_feature_extraction function )
-#' @param downsample_gabor either TRUE or FALSE. If TRUE then downsampling of data will take place. The \emph{downsample_rows} and \emph{downsample_cols} should be adjusted accordingly. Downsampling does not affect the output plots but the output \emph{gabor_features}     ( gabor_feature_extraction function )
+#' @param downsample_rows either NULL or a numeric value (at least 1) specifying the factor of downsampling along rows    ( gabor_feature_extraction, gabor_feature_engine functions )
+#' @param downsample_cols either NULL or a numeric value (at least 1) specifying the factor of downsampling along columns    ( gabor_feature_extraction, gabor_feature_engine functions )
+#' @param downsample_gabor either TRUE or FALSE. If TRUE then downsampling of data will take place. The \emph{downsample_rows} and \emph{downsample_cols} should be adjusted accordingly. Downsampling does not affect the output plots but the output \emph{gabor_features}, which are then computed from every \emph{downsample_rows}-th row and every \emph{downsample_cols}-th column of the filtered images (starting from the first one)     ( gabor_feature_extraction, gabor_feature_engine functions )
 #' @param normalize_features either TRUE or FALSE. If TRUE then the output gabor-features will be normalized to zero mean and unit variance    ( gabor_feature_extraction function )
 #' @param threads a numeric value specifying the number of threads to use    ( gabor_feature_extraction function )
 #' @param vectorize_magnitude either TRUE or FALSE. If TRUE the computed magnitude feature will be returned in the form of a vector, otherwise it will be returned as a list of matrices  ( gabor_feature_extraction function )
-#' @param img_data a numeric matrix specifying the input data (gabor_feature_engine function)
-#' @param img_nrow an integer specifying the number of rows of the input matrix (gabor_feature_engine function)
-#' @param img_ncol an integer specifying the number of columns of the input matrix (gabor_feature_engine function)
+#' @param img_data a numeric matrix or data frame specifying the input data, where each row is an image (gabor_feature_engine function)
+#' @param img_nrow an integer specifying the number of rows of each image (gabor_feature_engine function)
+#' @param img_ncol an integer specifying the number of columns of each image. The \emph{img_nrow} times \emph{img_ncol} must be equal to the number of columns of \emph{img_data} (gabor_feature_engine function)
 #' @param real_matrices a list of 3-dimensional arrays (where the third dimension is equal to 3). These arrays correspond to the \emph{real part} of the complex output matrices      ( plot_gabor function )
 #' @param margin_btw_plots a float between 0.0 and 1.0 specifying the margin between the multiple output plots      ( plot_gabor function )
 #' @param thresholding either TRUE or FALSE. If TRUE then a threshold of 0.5 will be used to push values above 0.5 to 1.0 ( similar to otsu-thresholding )      ( plot_gabor function )
@@ -32,6 +32,9 @@
 #' @details
 #'
 #' In case of an RGB image (3-dimensional where the third dimension is equal to 3) one can use the \emph{rgb_2gray()} to convert the image to a 2-dimensional one
+#'
+#' The \emph{energy_aptitude} of the \emph{gabor_feature_extraction} and \emph{gabor_feature_engine} functions has first the local energy and then the amplitude of all filters (2 * scales * orientations columns).
+#' The \emph{magnitude} has for each scale the (downsampled) rows times the (downsampled) columns of the image.
 #'
 #' I added the option \emph{downsample_gabor} to the original matlab code based on the following question on stackoverflow : \emph{https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filters}
 #'
@@ -215,6 +218,8 @@ GaborFeatureExtract <- R6::R6Class("GaborFeatureExtract",
 
                                        if (!inherits(image, "matrix")) stop("The 'image' parameter should be a 2-dimensional image ( matrix )", call. = F)
 
+                                       private$check_at_least_1(list(downsample_rows = downsample_rows, downsample_cols = downsample_cols))
+
                                        res = Gabor_export_Features(image, downsample_rows, downsample_cols, scales, orientations, gabor_rows, gabor_columns, downsample_gabor, plot_data, normalize_features, threads, vectorize_magnitude)
 
                                        #----------------------------------------------------------------------------------------------------------
@@ -225,7 +230,7 @@ GaborFeatureExtract <- R6::R6Class("GaborFeatureExtract",
                                        #----------------------------------------------------------------------------------------------------------
 
                                        if (!vectorize_magnitude) {     # convert to list of matrices
-                                         res$gaborFeatures$magnitude = lapply(1:ncol(res$gaborFeatures$magnitude), function(x) matrix(res$gaborFeatures$magnitude[, x], nrow = nrow(image), ncol = ncol(image)))
+                                         res$gaborFeatures$magnitude = lapply(1:ncol(res$gaborFeatures$magnitude), function(x) matrix(res$gaborFeatures$magnitude[, x], nrow = ceiling(nrow(image) / floor(downsample_rows)), ncol = ceiling(ncol(image) / floor(downsample_cols))))
                                        }
 
                                        private$flag_filter_bank = FALSE
@@ -266,7 +271,17 @@ GaborFeatureExtract <- R6::R6Class("GaborFeatureExtract",
                                          downsample_cols = 1
                                        }
 
-                                       res = Gabor_generate(img_data, img_nrow, img_ncol, downsample_rows, downsample_cols, scales, orientations, gabor_rows,
+                                       if (inherits(img_data, "data.frame")) img_data = as.matrix(img_data)
+
+                                       if (!(is.matrix(img_data) && (is.numeric(img_data) || is.logical(img_data)))) stop("The 'img_data' parameter should be a numeric matrix or data frame", call. = F)
+
+                                       private$check_at_least_1(list(img_nrow = img_nrow, img_ncol = img_ncol, scales = scales, orientations = orientations, gabor_rows = gabor_rows, gabor_columns = gabor_columns,
+
+                                                                     downsample_rows = downsample_rows, downsample_cols = downsample_cols, threads = threads))
+
+                                       if (floor(img_nrow) * floor(img_ncol) != ncol(img_data)) stop("The 'img_nrow' times the 'img_ncol' parameter should be equal to the number of columns of the 'img_data' parameter", call. = F)
+
+                                       res = Gabor_generate(img_data,img_nrow, img_ncol, downsample_rows, downsample_cols, scales, orientations, gabor_rows,
 
                                                             gabor_columns, downsample_gabor, normalize_features, threads)
 
@@ -411,6 +426,23 @@ GaborFeatureExtract <- R6::R6Class("GaborFeatureExtract",
                                      ROWS = NULL,
 
                                      COLS = NULL,
+
+
+                                     # each element of a named list must be a number that is at least 1 (and an integer in C++)
+                                     #-----------------------------------------------------------------------------------------
+
+                                     check_at_least_1 = function(params) {
+
+                                       for (name in names(params)) {
+
+                                         x = params[[name]]
+
+                                         if (!(is.numeric(x) && length(x) == 1 && is.finite(x) && x >= 1 && x <= .Machine$integer.max)) {
+
+                                           stop(paste0("The '", name, "' parameter should be a number greater than or equal to 1"), call. = F)
+                                         }
+                                       }
+                                     },
 
 
                                      # when I threshold the image I need the minority class to take always 1.0 (or 255)

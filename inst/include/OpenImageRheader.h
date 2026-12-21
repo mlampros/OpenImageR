@@ -84,55 +84,22 @@ namespace oimageR {
       Utility_functions() { }
 
 
-      // secondary function for 'dilate_erode'
+      // secondary function for 'dilate_erode' : updates the running maximum (method 1) or minimum (method 2) of 'n' values
+      // a missing value (NaN) in 'x' is ignored, because each comparison with it is false
       //
 
-      double inner_dilate_erode(arma::rowvec& Filter, double replace_Val, unsigned int i, unsigned int j, int method, arma::mat& image) {
-
-        arma::mat tmp_kern(Filter(0), Filter(1));
-
-        tmp_kern.fill(replace_Val);
-
-        double out_val = 0.0;
-
-        for (unsigned int k = 0; k < tmp_kern.n_rows; k++) {
-
-          for (unsigned int f = 0; f < tmp_kern.n_cols; f++) {
-
-            unsigned int use_rows = i + k;
-
-            unsigned int use_cols = j + f;
-
-            if (use_rows > (image.n_rows - 1) || use_cols > (image.n_cols - 1)) {
-
-              if (method == 1) {
-
-                tmp_kern(k, f) = replace_Val;}
-
-              if (method == 2) {
-
-                tmp_kern(k, f) = replace_Val;
-              }
-            }
-
-            else {
-
-              tmp_kern(k, f) = image(i + k, j + f);
-            }
-          }
-        }
+      void update_max_min(const double* x, double* res, arma::uword n, int method) {
 
         if (method == 1) {
-
-          out_val = arma::max(arma::vectorise(tmp_kern));
+          for (arma::uword i = 0; i < n; i++) {
+            res[i] = x[i] > res[i] ? x[i] : res[i];
+          }
         }
-
-        if (method == 2) {
-
-          out_val = arma::min(arma::vectorise(tmp_kern));
+        else {
+          for (arma::uword i = 0; i < n; i++) {
+            res[i] = x[i] < res[i] ? x[i] : res[i];
+          }
         }
-
-        return out_val;
       }
 
 
@@ -140,6 +107,10 @@ namespace oimageR {
       // dilation or erosion of an image   [ matrix ]
       //
       // https://www.mathworks.com/help/images/morphological-dilation-and-erosion.html
+      //
+      // The window is centred on the pixel. If it has an even number of rows (or columns) then the erosion uses one more row after
+      // the pixel than before it, and the dilation the mirrored window, so that an erosion followed by a dilation does not move objects.
+      // The maximum (or minimum) of a window is the one of its columns, therefore first the rows and then the columns are used.
       //
 
       arma::mat diate_erode(arma::mat& image, arma::rowvec& Filter, int method = 1, int threads = 1) {
@@ -167,21 +138,70 @@ namespace oimageR {
           }
         }
 
-        arma::mat tmp_filt(image.n_rows, image.n_cols, arma::fill::zeros);
+        const arma::uword n_rows = image.n_rows;
+        const arma::uword n_cols = image.n_cols;
+        const arma::uword filt_rows = static_cast<arma::uword>(Filter(0));
+        const arma::uword filt_cols = static_cast<arma::uword>(Filter(1));
 
-        unsigned int i,j;
+        // number of rows and columns of the window before and after the pixel
+
+        const arma::uword rows_before = method == 1 ? filt_rows / 2 : (filt_rows - 1) / 2;
+        const arma::uword cols_before = method == 1 ? filt_cols / 2 : (filt_cols - 1) / 2;
+        const arma::uword rows_after = filt_rows - 1 - rows_before;
+        const arma::uword cols_after = filt_cols - 1 - cols_before;
+
+        const double start_val = method == 1 ? -arma::datum::inf : arma::datum::inf;
+
+        arma::mat tmp_rows(n_rows, n_cols);
+        arma::mat tmp_filt(n_rows, n_cols);
+
+        tmp_rows.fill(start_val);
+        tmp_filt.fill(start_val);
 
         #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(image, Filter, replace_Val, method, tmp_filt) private(i,j)
+        #pragma omp parallel for schedule(static)
         #endif
-        for (i = 0; i < image.n_rows; i++) {
+        for (arma::uword j = 0; j < n_cols; j++) {
 
-          for (j = 0; j < image.n_cols; j++) {
+          const double* x = image.colptr(j);
+          double* res = tmp_rows.colptr(j);
 
-            #ifdef _OPENMP
-            #pragma omp atomic write
-            #endif
-            tmp_filt(i,j) = inner_dilate_erode(Filter, replace_Val, i, j, method, image);
+          for (arma::uword k = 0; k <= rows_before && k < n_rows; k++) {              // the pixel and the rows before it
+
+            update_max_min(x, res + k, n_rows - k, method);
+          }
+
+          for (arma::uword k = 1; k <= rows_after && k < n_rows; k++) {               // the rows after the pixel
+
+            update_max_min(x + k, res, n_rows - k, method);
+          }
+        }
+
+        #ifdef _OPENMP
+        #pragma omp parallel for schedule(static)
+        #endif
+        for (arma::uword j = 0; j < n_cols; j++) {
+
+          double* res = tmp_filt.colptr(j);
+
+          const arma::uword first_col = j > cols_before ? j - cols_before : 0;
+          const arma::uword last_col = std::min(j + cols_after, n_cols - 1);
+
+          for (arma::uword k = first_col; k <= last_col; k++) {
+
+            update_max_min(tmp_rows.colptr(k), res, n_rows, method);
+          }
+
+          // windows with pixels outside of the image
+
+          const bool border_col = j < cols_before || j + cols_after >= n_cols;
+
+          for (arma::uword i = 0; i < n_rows; i++) {
+
+            if (border_col || i < rows_before || i + rows_after >= n_rows) {
+
+              update_max_min(&replace_Val, res + i, 1, method);
+            }
           }
         }
 
@@ -286,39 +306,47 @@ namespace oimageR {
       }
 
 
-      // resize an image using nearest neighbor   [ matrix ]
+      // index of the input pixel that contains the centre of each output pixel : floor((i + 0.5) * size_in / size_out)
+      // it is computed with integers, so that there is no rounding and the index is always less than 'size_in'
       //
-      // modification of http://stackoverflow.com/questions/1550878/nearest-neighbor-interpolation-algorithm-in-matlab
+
+      arma::uvec nearest_index(arma::uword size_in, arma::uword size_out) {
+
+        arma::uvec out(size_out);
+
+        for (arma::uword i = 0; i < size_out; i++) {
+
+          out(i) = static_cast<arma::uword>(((2ULL * i + 1ULL) * size_in) / (2ULL * size_out));
+        }
+
+        return(out);
+      }
+
+
+      // check the new size of a nearest resize before it is converted to an integer ( a missing, infinite or too big value has no valid conversion )
+      // the upper limit is the biggest dimension of a matrix in R
+      // this function runs in OpenMP threads, therefore it must not call R ( Rcpp::warning, Rcpp::stop )
+      //
+
+      void check_nearest_size(bool empty_image, double width, double height) {
+
+        const double max_size = 2147483647.0;
+
+        if (empty_image || !(width >= 1.0 && height >= 1.0 && width <= max_size && height <= max_size)) {
+          throw std::invalid_argument("the image must not be empty and the new width and height have to be between 1 and 2147483647");
+        }
+      }
+
+
+      // resize an image using nearest neighbor   [ matrix ]
       //
 
       arma::mat resize_nearest_rcpp(arma::mat image, double width, double height) {
 
-        double scale_rows = width/image.n_rows;
-        double scale_cols = height/image.n_cols;
+        check_nearest_size(image.is_empty(), width, height);
 
-        int new_row_size = floor(scale_rows * image.n_rows);
-        int new_col_size = floor(scale_cols * image.n_cols);
-
-        if (new_row_size != width) {
-          std::string warn_message = "When resizing the 'width' becomes " + std::to_string(new_row_size) + " therefore we have to adjust it to the input width parameter of " + std::to_string(width) + " !";
-          new_row_size = ((new_row_size != width) ? (width) : new_row_size);
-          Rcpp::warning(warn_message);
-        }
-
-        if (new_col_size != height) {
-          std::string warn_message = "When resizing the 'height' becomes " + std::to_string(new_col_size) + " therefore we have to adjust it to the input height parameter of " + std::to_string(height) + " !";
-          new_col_size = ((new_col_size != height) ? (height) : new_col_size);
-          Rcpp::warning(warn_message);
-        }
-
-        arma::uvec row_index = arma::conv_to< arma::uvec >::from(floor(((seq_rcpp(new_row_size) - 0.5) / scale_rows ) + 0.5));
-        arma::uvec col_index = arma::conv_to< arma::uvec >::from(floor(((seq_rcpp(new_col_size) - 0.5) / scale_cols ) + 0.5));
-
-        double row_index_max = row_index.max();
-        double col_index_max = col_index.max();
-
-        row_index.transform( [row_index_max](double val) { return (val == row_index_max) ? (row_index_max - 1) : val;} );     // if row_index greater than the maximum row-index subtract 1 from row-index
-        col_index.transform( [col_index_max](double val) { return (val == col_index_max) ? (col_index_max - 1) : val;} );      // if col_index greater than the maximum col-index subtract 1 from col-index
+        arma::uvec row_index = nearest_index(image.n_rows, static_cast<arma::uword>(width));
+        arma::uvec col_index = nearest_index(image.n_cols, static_cast<arma::uword>(height));
 
         arma::mat tmp_im = image(row_index, col_index);
 
@@ -330,6 +358,8 @@ namespace oimageR {
       //
 
       arma::cube resize_nearest_array(arma::cube image, double width, double height) {
+
+        check_nearest_size(image.is_empty(), width, height);             // before the output is allocated
 
         arma::cube cube_out(width, height, 3);
 
@@ -432,6 +462,52 @@ namespace oimageR {
 
 
 
+      // minimum row, maximum row, minimum column and maximum column (the rows of the output) of each label (the columns of the output)
+      // in one pass over the pixels. The 'labels' must be sorted, unique and without missing values. Pixels with another label are
+      // ignored, and a label without pixels has a maximum of -1
+      //
+
+      arma::Mat<int> label_boxes(const arma::mat& spix_labels, const std::vector<double>& labels) {
+
+        int ROWS = spix_labels.n_rows;
+        int COLS = spix_labels.n_cols;
+
+        arma::Mat<int> boxes(4, labels.size());
+        if (labels.empty()) {                                            // a row of a matrix without columns starts at a null pointer ( undefined behaviour in fill() )
+          return boxes;
+        }
+        boxes.row(0).fill(ROWS);
+        boxes.row(1).fill(-1);
+        boxes.row(2).fill(COLS);
+        boxes.row(3).fill(-1);
+
+        for (int j = 0; j < COLS; j++) {
+
+          const double* col = spix_labels.colptr(j);
+          int i = 0;
+
+          while (i < ROWS) {
+
+            int start = i;                                               // the pixels from 'start' to 'i - 1' have the same label
+            double label = col[i];
+            i++;
+            while (i < ROWS && col[i] == label) i++;
+
+            std::vector<double>::const_iterator it = std::lower_bound(labels.begin(), labels.end(), label);
+            if (it == labels.end() || *it != label) continue;
+
+            int* box = boxes.colptr(it - labels.begin());
+            box[0] = std::min(box[0], start);
+            box[1] = std::max(box[1], i - 1);
+            box[2] = std::min(box[2], j);
+            box[3] = j;                                                  // the columns are visited in increasing order
+          }
+        }
+
+        return boxes;
+      }
+
+
       // bounding box for the superpixels
       // similar to 'regionprops' in python : https://stackoverflow.com/a/40228346/8302386  [ if 'non_overlapping_superpixels' is set to false ]
       //
@@ -451,67 +527,69 @@ namespace oimageR {
           Rcpp::stop("The input matrix is empty!");
         }
 
-        arma::mat copy_labels;
+        const double* ptr = spix_labels.memptr();
+        std::vector<double> unq_labels;                                  // sorted unique labels ( any number, not only 0, 1, 2, ... )
 
-        if (non_overlapping_superpixels) {
-          copy_labels = spix_labels;
+        for (arma::uword i = 0; i < spix_labels.n_elem; i++) {
+
+          if (std::isnan(ptr[i])) {
+            Rcpp::stop("The input matrix includes missing values!");
+          }
+          if (i == 0 || ptr[i] != ptr[i-1]) {                            // neighboring pixels mostly have the same label, therefore there are only a few values to sort
+            unq_labels.push_back(ptr[i]);
+          }
         }
 
-        arma::mat unq_labels = arma::unique(spix_labels);
-        arma::mat res_mt(unq_labels.n_rows, 6, arma::fill::zeros);
+        std::sort(unq_labels.begin(), unq_labels.end());
+        unq_labels.erase(std::unique(unq_labels.begin(), unq_labels.end()), unq_labels.end());
+
+        arma::Mat<int> boxes = label_boxes(spix_labels, unq_labels);
+        arma::mat res_mt(unq_labels.size(), 7);
 
         Rcpp::List overlap_pixs;
+        arma::Mat<unsigned char> used_pixs;                              // 1 for the pixels of the previous bounding boxes
 
         if (non_overlapping_superpixels) {
-          overlap_pixs = Rcpp::List(unq_labels.n_rows);                  // declare and then initialize to a specific size an Rcpp-object, see : https://stackoverflow.com/a/30135123/8302386
+          overlap_pixs = Rcpp::List(unq_labels.size());                  // declare and then initialize to a specific size an Rcpp-object, see : https://stackoverflow.com/a/30135123/8302386
+          used_pixs.zeros(spix_labels.n_rows, spix_labels.n_cols);
         }
 
-        arma::mat idx_rows = meshgrid_y(spix_labels.n_rows, spix_labels.n_cols);
-        arma::mat idx_cols = meshgrid_x(spix_labels.n_rows, spix_labels.n_cols);
+        for (arma::uword i = 0; i < boxes.n_cols; i++) {                 // the min, max values will be saved in the same order as the unique labels
 
-        for (unsigned int i = 0; i < unq_labels.n_rows; i++) {
-
-          unsigned int tmp_unq_label = unq_labels[i];                   // the min, max values will be saved in the same order as the unique labels
-
-          arma::uvec idx = arma::find(spix_labels == tmp_unq_label);
-
-          arma::mat subset_r = idx_rows(idx);
-          arma::mat subset_c = idx_cols(idx);
-
-          int min_r = subset_r.min();
-          int max_r = subset_r.max();
-          int min_c = subset_c.min();
-          int max_c = subset_c.max();
+          int min_r = boxes(0,i);
+          int max_r = boxes(1,i);
+          int min_c = boxes(2,i);
+          int max_c = boxes(3,i);
           int dif_r = max_r - min_r + 1;          // add 1 because when extracting the bbox'es I want the boundaries included too [ 6 - 2 == 4 but to get 2 included I have to add 1 ]
           int dif_c = max_c - min_c + 1;          // add 1 because when extracting the bbox'es I want the boundaries included too
 
-          // std::cout << min_r << " - " << min_c << " - " << max_r << " - " << max_c  << std::endl;
-
-          arma::uvec cp_idx;
-
           if (non_overlapping_superpixels) {
 
-            arma::mat cp_mt = copy_labels.submat( min_r, min_c, max_r, max_c );
+            std::vector<arma::uword> cp_idx;                             // indices inside of the bounding box
+            arma::uword idx_box = 0;
 
-            if (cp_mt.has_nan()) {
+            for (int c = min_c; c <= max_c; c++) {
+              for (int r = min_r; r <= max_r; r++) {
 
-              cp_idx = arma::find_nonfinite(cp_mt);
+                if (used_pixs(r,c)) {
+                  cp_idx.push_back(idx_box);
+                }
+                used_pixs(r,c) = 1;
+                idx_box++;
+              }
             }
 
-            copy_labels.submat( min_r, min_c, max_r, max_c ).fill(arma::datum::nan);         // by default fill overlapping pixels with NA's
-
-            overlap_pixs[unq_labels[i]] = cp_idx;
+            overlap_pixs[i] = arma::uvec(cp_idx);
           }
 
-          res_mt(tmp_unq_label,0) = min_r;
-          res_mt(tmp_unq_label,1) = max_r;
-          res_mt(tmp_unq_label,2) = min_c;
-          res_mt(tmp_unq_label,3) = max_c;
-          res_mt(tmp_unq_label,4) = dif_r;
-          res_mt(tmp_unq_label,5) = dif_c;
+          res_mt(i,0) = min_r;
+          res_mt(i,1) = max_r;
+          res_mt(i,2) = min_c;
+          res_mt(i,3) = max_c;
+          res_mt(i,4) = dif_r;
+          res_mt(i,5) = dif_c;
+          res_mt(i,6) = unq_labels[i];
         }
-
-        res_mt = arma::join_horiz(res_mt, unq_labels);
 
         if (non_overlapping_superpixels) {
 
@@ -533,27 +611,57 @@ namespace oimageR {
           Rcpp::stop("The input matrix is empty!");
         }
 
-        arma::mat idx_rows = meshgrid_y(spix_labels.n_rows, spix_labels.n_cols);
-        arma::mat idx_cols = meshgrid_x(spix_labels.n_rows, spix_labels.n_cols);
+        std::vector<double> subset;
+        std::string missing_labels;
 
-        std::vector<int> all_idxs;
+        for (arma::uword i = 0; i < spix_labels_vec.n_elem; i++) {
 
-        for (unsigned int i = 0; i < spix_labels_vec.n_elem; i++) {
-
-          std::vector<int> idx = arma::conv_to<std::vector<int> >::from(arma::find(spix_labels == spix_labels_vec(i)));
-
-          all_idxs.insert(std::end(all_idxs), std::begin(idx), std::end(idx));
+          if (std::isnan(spix_labels_vec(i))) {                          // a missing value can not be sorted and is never equal to a label
+            missing_labels = " NA";
+          }
+          else {
+            subset.push_back(spix_labels_vec(i));
+          }
         }
 
-        arma::uvec all_idxs_ar = arma::conv_to<arma::uvec >::from(all_idxs);
+        std::sort(subset.begin(), subset.end());
+        subset.erase(std::unique(subset.begin(), subset.end()), subset.end());
 
-        arma::mat subset_r = idx_rows(all_idxs_ar);
-        arma::mat subset_c = idx_cols(all_idxs_ar);
+        if (subset.empty()) {                                            // an empty subset or only missing values: no label to look for
+          Rcpp::stop("None of the labels in 'superpixel_subset' exists in the input matrix!");
+        }
 
-        int min_r = subset_r.min();
-        int max_r = subset_r.max();
-        int min_c = subset_c.min();
-        int max_c = subset_c.max();
+        arma::Mat<int> boxes = label_boxes(spix_labels, subset);
+
+        int min_r = spix_labels.n_rows;
+        int max_r = -1;
+        int min_c = spix_labels.n_cols;
+        int max_c = -1;
+
+        for (arma::uword i = 0; i < boxes.n_cols; i++) {
+
+          if (boxes(1,i) < 0) {                                          // there is no pixel with this label
+            char label[32];
+            for (int digits = 15; digits <= 17; digits++) {              // the fewest digits that give the same number ( 17 are always enough )
+              snprintf(label, sizeof(label), "%.*g", digits, subset[i]);
+              if (strtod(label, NULL) == subset[i]) break;
+            }
+            missing_labels += std::string(" ") + label;
+            continue;
+          }
+
+          min_r = std::min(min_r, boxes(0,i));
+          max_r = std::max(max_r, boxes(1,i));
+          min_c = std::min(min_c, boxes(2,i));
+          max_c = std::max(max_c, boxes(3,i));
+        }
+
+        if (max_r < 0) {
+          Rcpp::stop("None of the labels in 'superpixel_subset' exists in the input matrix!");
+        }
+        if (!missing_labels.empty()) {
+          Rcpp::warning("These labels of 'superpixel_subset' do not exist in the input matrix and are ignored:" + missing_labels);
+        }
 
         std::vector<int> res_out = { min_r, max_r, min_c, max_c, max_r - min_r + 1, max_c - min_c + 1 };
 
@@ -588,57 +696,27 @@ namespace oimageR {
           Rcpp::stop("The 'new_cols' should be greater than columns of the input data");
         }
 
-        unsigned int dif_rows = new_rows - x.n_rows;
-        arma::mat concat_row(1, x.n_cols);
+        arma::uword dif_rows = new_rows - x.n_rows;
+        arma::uword dif_cols = new_cols - x.n_cols;
 
-        int rows_start = 0;
-        int rows_end = 0;
+        arma::uword rows_start = dif_rows / 2;                 // the first extra row is added at the end, the second at the start, etc.
+        arma::uword rows_end = dif_rows - rows_start;
+        arma::uword cols_start = dif_cols / 2;
+        arma::uword cols_end = dif_cols - cols_start;
 
-        if (dif_rows > 0) {
+        arma::mat out(new_rows, new_cols);
+        out.fill(fill_value);
 
-          concat_row.fill(fill_value);
+        if (!x.is_empty()) {
 
-          for (unsigned int i = 0; i < dif_rows; i++) {
-
-            if (EVEN(i)) {
-              x = arma::join_cols(x, concat_row);
-              rows_end++;
-            }
-            else {
-              x = arma::join_cols(concat_row, x);
-              rows_start++;
-            }
-          }
+          out.submat(rows_start, cols_start, arma::size(x)) = x;
         }
 
-        arma::mat concat_col(x.n_rows, 1);
-        unsigned int dif_cols = new_cols - x.n_cols;
-
-        int cols_start = 0;
-        int cols_end = 0;
-
-        if (dif_cols > 0) {
-
-          concat_col.fill(fill_value);
-
-          for (unsigned int i = 0; i < dif_cols; i++) {
-
-            if (EVEN(i)) {
-              x = arma::join_rows(x, concat_col);
-              cols_end++;
-            }
-            else {
-              x = arma::join_rows(concat_col, x);
-              cols_start++;
-            }
-          }
-        }
-
-        return Rcpp::List::create( Rcpp::Named("data") = x,
-                                   Rcpp::Named("padded_start") = rows_start,
-                                   Rcpp::Named("padded_end") = rows_end,
-                                   Rcpp::Named("padded_left") = cols_start,
-                                   Rcpp::Named("padded_right") = cols_end );
+        return Rcpp::List::create( Rcpp::Named("data") = out,
+                                   Rcpp::Named("padded_start") = static_cast<int>(rows_start),
+                                   Rcpp::Named("padded_end") = static_cast<int>(rows_end),
+                                   Rcpp::Named("padded_left") = static_cast<int>(cols_start),
+                                   Rcpp::Named("padded_right") = static_cast<int>(cols_end) );
       }
 
 
@@ -705,69 +783,112 @@ namespace oimageR {
       }
 
 
+      // position of the centre of each output pixel in the input : (i + 0.5) * size_in / size_out - 0.5 , limited to the first and last
+      // pixel centre. 'lower' is the pixel before this position and 'weight' (0 <= weight < 1) the weight of the pixel after it. The
+      // positions are computed with integers, so that a position on a pixel centre has a weight of exactly 0
+      //
+
+      void bilinear_index(arma::uword size_in, arma::uword size_out, arma::uvec& lower, arma::vec& weight) {
+
+        lower.zeros(size_out);
+        weight.zeros(size_out);
+
+        unsigned long long denom = 2ULL * size_out;
+
+        for (arma::uword i = 0; i < size_out; i++) {
+
+          unsigned long long centre = (2ULL * i + 1ULL) * size_in;
+
+          if (centre <= size_out) continue;                                    // before the first pixel centre
+
+          unsigned long long numer = centre - size_out;
+
+          lower(i) = static_cast<arma::uword>(numer / denom);
+
+          if (lower(i) >= size_in - 1) {                                       // at or after the last pixel centre
+
+            lower(i) = size_in - 1;
+          }
+          else {
+
+            weight(i) = static_cast<double>(numer % denom) / static_cast<double>(denom);
+          }
+        }
+      }
+
+
+      // weighted mean of two pixels. A pixel without weight is not used ( it can be missing ), and the result is limited to the range of
+      // the two pixels because of the rounding errors ( it stays NaN if one of them is NaN )
+      //
+
+      inline double bilinear_mix(double a, double b, double weight) {
+
+        if (weight == 0.0) return a;
+
+        double value = (1.0 - weight) * a + weight * b;
+
+        return std::min(std::max(value, std::min(a, b)), std::max(a, b));
+      }
+
+
+      // check the new size of a bilinear resize before it is converted to an integer ( a missing, infinite or too big value has no valid conversion )
+      // the upper limit is the biggest dimension of a matrix in R
+      // this function runs in OpenMP threads, therefore it must not call R ( Rcpp::warning, Rcpp::stop )
+      //
+
+      void check_bilinear_size(bool empty_image, double width, double height) {
+
+        const double max_size = 2147483647.0;
+
+        if (empty_image || !(width >= 1.0 && height >= 1.0 && width <= max_size && height <= max_size)) {
+          throw std::invalid_argument("the image must not be empty and the new width and height have to be between 1 and 2147483647");
+        }
+      }
+
+
       // main function for bilinear interpolation   [ output : matrix ]
       //
-      // modification of http://stackoverflow.com/questions/26142288/resize-an-image-with-bilinear-interpolation-without-imresize?lq=1
-      //
 
-      arma::mat resize_bilinear_rcpp(arma::mat image, double width, double height) {
+      arma::mat resize_bilinear_rcpp(const arma::mat& image, double width, double height) {
 
-        double in_rows = image.n_rows;
-        double in_cols = image.n_cols;
+        check_bilinear_size(image.is_empty(), width, height);
 
-        double S_R = in_rows / width;
-        double S_C = in_cols / height;
+        arma::uvec row_lower, col_lower;
+        arma::vec row_weight, col_weight;
 
-        arma::mat cf = meshgrid_x(width, height) + 1;
-        arma::mat rf = meshgrid_y(width, height) + 1;
+        bilinear_index(image.n_rows, static_cast<arma::uword>(width), row_lower, row_weight);
+        bilinear_index(image.n_cols, static_cast<arma::uword>(height), col_lower, col_weight);
 
-        rf = rf * S_R;
-        cf = cf * S_C;
+        arma::mat out(row_lower.n_elem, col_lower.n_elem);
 
-        arma::mat r = floor(rf);
-        arma::mat c = floor(cf);
+        for (arma::uword j = 0; j < out.n_cols; j++) {
 
-        r = replaceVal(r, 1, 1, 2);
-        c = replaceVal(c, 1, 1, 2);
+          const double* left = image.colptr(col_lower(j));
+          const double* right = image.colptr(std::min(col_lower(j) + 1, image.n_cols - 1));
+          double* out_col = out.colptr(j);
 
-        r = replaceVal(r, in_rows - 1, in_rows - 1, 1);
-        c = replaceVal(c, in_cols - 1, in_cols - 1, 1);
+          for (arma::uword i = 0; i < out.n_rows; i++) {
 
-        arma::Mat<double> delta_R = rf - r;
-        arma::Mat<double> delta_C = cf - c;
+            arma::uword upper = row_lower(i);
+            arma::uword below = std::min(upper + 1, image.n_rows - 1);
 
-        arma::rowvec in1_ind = Vectz( (c - 1) * in_rows + r );
-        arma::rowvec in2_ind = Vectz( (c - 1) * in_rows + (r + 1) );
-        arma::rowvec in3_ind = Vectz( c * in_rows + r );
-        arma::rowvec in4_ind = Vectz( c * in_rows + (r + 1) );
+            double value_left = bilinear_mix(left[upper], left[below], row_weight(i));
+            double value_right = bilinear_mix(right[upper], right[below], row_weight(i));
 
-        arma::rowvec vect_image = Vectz(image);
-
-        arma::rowvec in1_IND(in1_ind.n_elem, arma::fill::zeros);
-        arma::rowvec in2_IND(in2_ind.n_elem, arma::fill::zeros);
-        arma::rowvec in3_IND(in3_ind.n_elem, arma::fill::zeros);
-        arma::rowvec in4_IND(in4_ind.n_elem, arma::fill::zeros);
-
-        for (unsigned int i = 0; i < in1_ind.n_elem; i++) {
-
-          in1_IND(i) = vect_image(in1_ind(i) - 1);
-          in2_IND(i) = vect_image(in2_ind(i) - 1);
-          in3_IND(i) = vect_image(in3_ind(i) - 1);
-          in4_IND(i) = vect_image(in4_ind(i) - 1);
+            out_col[i] = bilinear_mix(value_left, value_right, col_weight(j));
+          }
         }
 
-        arma::mat tmp_out = ( vec2mat_colwise(in1_IND, width, height) % (1.0 - delta_R) % (1.0 - delta_C) ) + ( vec2mat_colwise(in2_IND, width, height) % (delta_R) % (1.0 - delta_C) ) +
-
-          ( vec2mat_colwise(in3_IND, width, height) % (1.0 - delta_R) % (delta_C) ) + ( vec2mat_colwise(in4_IND, width, height) % (delta_R) % (delta_C) );
-
-        return(tmp_out);
+        return(out);
       }
 
 
       // function for bilinear interpolation   [ output : array ]
       //
 
-      arma::cube bilinear_array(arma::cube image, double width, double height) {
+      arma::cube bilinear_array(const arma::cube& image, double width, double height) {
+
+        check_bilinear_size(image.is_empty(), width, height);            // before the output is allocated
 
         arma::cube cube_out(width, height, 3);
 
@@ -804,7 +925,7 @@ namespace oimageR {
 
 
 
-      // normalizes 'array' in range [0,1]
+      // normalizes 'array' in range [0,1]   [ a constant slice becomes 0 ]
       //
 
       arma::cube Normalize_array(arma::cube x) {
@@ -817,14 +938,16 @@ namespace oimageR {
 
           double min_val = x.slice(i).min();
 
-          x_out.slice(i) = (x.slice(i) - min_val)/(max_val - min_val);
+          double range_val = max_val == min_val ? 1.0 : max_val - min_val;
+
+          x_out.slice(i) = (x.slice(i) - min_val)/range_val;
         }
 
         return(x_out);
       }
 
 
-      // normalizes 'matrix' in range [0,1]
+      // normalizes 'matrix' in range [0,1]   [ a constant matrix becomes 0 ]
       //
 
       arma::mat Normalize_matrix(arma::mat x) {
@@ -835,7 +958,9 @@ namespace oimageR {
 
         double min_val = x.min();
 
-        x_out = (x - min_val)/(max_val - min_val);
+        double range_val = max_val == min_val ? 1.0 : max_val - min_val;
+
+        x_out = (x - min_val)/range_val;
 
         return(x_out);
       }
@@ -872,69 +997,53 @@ namespace oimageR {
       }
 
 
-      // secondary function for 'rotate_nearest_bilinear'        [  create sequence of values for rows and columns ( prespecified range ) ]
-      //
-
-      arma::uvec seq_rcpp_range(int start, int end) {
-
-        int rang = end - start;
-
-        arma::uvec out(rang + 1, arma::fill::zeros);
-
-        for (int i = 0; i < rang + 1; i++) {
-
-          out(i) = start + i;
-        }
-
-        return(out);
-      }
-
-
-
-      // inner function for 'rotate_nearest_bilinear'
+      // inner function for 'rotate_nearest_bilinear' : value of the output pixel (t, s) of a counter-clockwise rotation. The output has
+      // 'mm' rows and 'nn' columns, the image 'n' rows and 'm' columns, and the centres of both are at the same position
       //
 
       double inner_bilinear(int t, int s, arma::mat& image, std::string& method, int n, int m, int mm, int nn, double thet) {
 
-        double im_value = 0.0;
+        const double eps = 1e-9;                           // rounding errors of the positions
 
-        if (method == "nearest") {                          // http://stackoverflow.com/questions/1811372/how-to-rotate-image-by-nearest-neighbor-interpolation-using-matlab
+        double co = cos(thet);
+        double si = sin(thet);
 
-          int i = ((t - mm / 2.0) * cos(thet) + (s - nn / 2.0) * sin(thet) + n / 2.0);
-          int j = (-(t - mm / 2.0) * sin(thet) + (s - nn / 2.0) * cos(thet) + m / 2.0);
+        if (std::abs(co) < 1e-12) co = 0.0;                // exact positions for 90, 180, 270 and 360 degrees
+        if (std::abs(si) < 1e-12) si = 0.0;
 
-          if ( i > 0.0 && j > 0.0 && i < n && j < m) {
+        double y = t - (mm - 1) / 2.0;
+        double x = s - (nn - 1) / 2.0;
 
-            im_value = image(i,j);
-          }
+        double n0 = y * co + x * si + (n - 1) / 2.0;       // position in the image, whole numbers are pixel centres
+        double m0 = -y * si + x * co + (m - 1) / 2.0;
+
+        double i = floor(n0 + 0.5 + eps);                  // nearest pixel
+        double j = floor(m0 + 0.5 + eps);
+
+        if (!(i >= 0.0 && i < n && j >= 0.0 && j < m)) return 0.0;
+
+        if (method == "nearest" || co == 0.0 || si == 0.0) {         // a multiple of 90 degrees only moves the pixels
+
+          return image(i, j);
         }
 
-        if (method == "bilinear") {                        // http://www.itu.dk/people/vedrana/reports/IA_Report.pdf [ page 18, using distances rather than coefficients ]
+        n0 = std::min(std::max(n0, 0.0), n - 1.0);         // the outer half of a border pixel has the value of the border
+        m0 = std::min(std::max(m0, 0.0), m - 1.0);
 
-          double n0 = ((t - mm / 2.0) * cos(thet) + (s - nn / 2.0) * sin(thet) + n / 2.0);
-          double m0 = (-(t - mm / 2.0) * sin(thet) + (s - nn / 2.0) * cos(thet) + m / 2.0);
+        int n1 = floor(n0 + eps);
+        int m1 = floor(m0 + eps);
 
-          int n1 = floor(n0);
-          int n2 = ceil(n0);
+        double dn = n0 - n1;
+        double dm = m0 - m1;
 
-          if (n1 == n2) {
+        if (dn < eps) dn = 0.0;                            // a pixel without weight is not used ( it can be missing or outside of the image )
+        if (dm < eps) dm = 0.0;
 
-            n2 = n2 + 1;
-          }
+        double im_value = (1.0 - dn) * (1.0 - dm) * image(n1, m1);
 
-          int m1 = floor(m0);
-          int m2 = ceil(m0);
-
-          if (m1 == m2) {
-
-            m2 = m2 + 1;
-          }
-
-          if (n1 >= 0.0 && n2 < n && m1 >= 0.0 && m2 < m) {
-
-            im_value = ((n2 - n0 + m2 - m0) * image(n1,m1) + (n2 - n0 + m0 - m1) * image(n1,m2) + (n0 - n1 + m2 - m0) * image(n2,m1) + (n0 - n1 + m0 - m1) * image(n2,m1)) / 4.0;
-          }
-        }
+        if (dm > 0.0) im_value += (1.0 - dn) * dm * image(n1, m1 + 1);
+        if (dn > 0.0) im_value += dn * (1.0 - dm) * image(n1 + 1, m1);
+        if (dn > 0.0 && dm > 0.0) im_value += dn * dm * image(n1 + 1, m1 + 1);
 
         return im_value;
       }
@@ -953,12 +1062,18 @@ namespace oimageR {
         int n = image.n_rows;
         int m = image.n_cols;
 
-        int mm = n * sqrt(2.0);
-        int nn = m * sqrt(2.0);
+        double thet = angle * arma::datum::pi / 180.0;
+
+        int mm = n;
+        int nn = m;
+
+        if (mode == "full") {                              // size of the rotated image ( rounded: the next row or column would be outside of the image )
+
+          mm = std::round(n * std::abs(cos(thet)) + m * std::abs(sin(thet)));
+          nn = std::round(n * std::abs(sin(thet)) + m * std::abs(cos(thet)));
+        }
 
         arma::mat im2(mm, nn, arma::fill::zeros);
-
-        double thet = angle * arma::datum::pi / 180.0;
 
         int t,s;
 
@@ -976,45 +1091,6 @@ namespace oimageR {
             #endif
             im2(t,s) = tmp_val;
           }
-        }
-
-        if (mode == "same") {
-
-          // get index -- rows
-
-          int dif_rows = im2.n_rows - image.n_rows;
-
-          int rem_rows;
-          arma::uvec remov_rows;
-
-          if (dif_rows == 0) {
-
-            remov_rows = seq_rcpp_range(0, im2.n_rows - 1);}
-
-          else {
-
-            rem_rows = mod(dif_rows, 2);
-            remov_rows = seq_rcpp_range((floor(dif_rows/2.0) + 1), (im2.n_rows - floor(dif_rows/2.0) - rem_rows));
-          }
-
-          // get index -- columns
-
-          int dif_cols = im2.n_cols - image.n_cols;
-
-          int rem_cols;
-          arma::uvec remov_cols;
-
-          if (dif_cols == 0) {
-
-            remov_cols = seq_rcpp_range(0, im2.n_cols - 1);}
-
-          else {
-
-            rem_cols = mod(dif_cols, 2);
-            remov_cols = seq_rcpp_range((floor(dif_cols/2.0) + 1), (im2.n_cols - floor(dif_cols/2.0) - rem_cols));
-          }
-
-          im2 = im2(remov_rows, remov_cols);
         }
 
         return(im2);
@@ -1040,14 +1116,15 @@ namespace oimageR {
 
       arma::cube rotate_nearest_bilinear_array_full(arma::cube src, double angle, std::string method, int threads) {
 
-        int mm = src.n_rows * sqrt(2.0);
-        int nn = src.n_cols * sqrt(2.0);
-
-        arma::cube cube_out(mm, nn, 3, arma::fill::zeros);
+        arma::cube cube_out;
 
         for (int i = 0; i < 3; i++) {
 
-          cube_out.slice(i) = rotate_nearest_bilinear(src.slice(i), angle, method, "full", threads);
+          arma::mat tmp = rotate_nearest_bilinear(src.slice(i), angle, method, "full", threads);
+
+          if (i == 0) cube_out.set_size(tmp.n_rows, tmp.n_cols, 3);
+
+          cube_out.slice(i) = tmp;
         }
 
         return(cube_out);
@@ -1288,6 +1365,7 @@ namespace oimageR {
 
       // function which takes as input a 2-dimensional matrix and performs augmentations
       // for arma::uvec crop_height, crop_width in case of empy vectors use in R : numeric(0)
+      // the indices of crop_height, crop_width begin at 0 ( subtract 1 from the R indices )
       //
 
       arma::mat augment_transf(arma::mat& image, std::string flip_mode, arma::uvec crop_height, arma::uvec crop_width, double resiz_width = 0.0,
@@ -1325,7 +1403,7 @@ namespace oimageR {
 
         if (rotate_angle > 0.0) {
 
-          image = rotate_nearest_bilinear(image, rotate_angle, resiz_method, "same", 1);
+          image = rotate_nearest_bilinear(image, rotate_angle, rotate_method, "same", 1);
         }
 
         if (zca_comps > 0 && zca_epsilon > 0.0) {
@@ -1335,7 +1413,9 @@ namespace oimageR {
 
         if (image_thresh > 0.0) {
 
-          image.transform( [image_thresh](double val) { return (val > image_thresh) ? double(0) : double(1); } );
+          // 1 above the threshold and 0 otherwise, a missing value stays missing ( as in the R function 'image_thresholding' )
+
+          image.transform( [image_thresh](double val) { return std::isnan(val) ? val : ((val > image_thresh) ? double(1) : double(0)); } );
         }
 
         return(image);
@@ -1494,8 +1574,10 @@ namespace oimageR {
             s_val = B(i);
           }
 
-          S(i) = 1.0 - (3.0 * s_val) / (R(i) + G(i) + B(i));
-          V(i) = (1.0 / 3.0) * (R(i) + G(i) + B(i));
+          double sum_val = R(i) + G(i) + B(i);
+
+          S(i) = (s_val == 0.0 && sum_val == 0.0) ? 0.0 : 1.0 - (3.0 * s_val) / sum_val;        // 0 for a black pixel ( 0 / 0 gives NaN )
+          V(i) = (1.0 / 3.0) * sum_val;
         }
 
         arma::cube res(x.n_rows, x.n_cols, x.n_slices);
@@ -1533,13 +1615,24 @@ namespace oimageR {
         if (CHANNELS != 3 && CHANNELS != 1) {                                               // raise an error if the image is not 3-dimensional
           Rcpp::stop("The input image should be either a 2-dimensional (matrix) or a 3-dimensional object (RGB) where the third dimension is equal to 3");
         }
+        if (method != "slic" && method != "slico") {
+          Rcpp::stop("Invalid 'method' parameter!");
+        }
+        if (num_superpixel < 1) {                                                           // a missing value (NA) is a negative number here
+          Rcpp::stop("The number of superpixels should be at least 1!");
+        }
+        if (method == "slic" && !std::isfinite(compactness_factor)) {
+          Rcpp::stop("The 'compactness' parameter should be a finite number!");
+        }
+        if (!image.is_finite()) {
+          Rcpp::stop("The input image should not have missing or infinite values!");
+        }
         double im_MAX = image.max();
         double im_MIN = image.min();
         int ROWS = image.n_rows;
         int COLS = image.n_cols;
         int sz = COLS * ROWS;
-        unsigned int* pbuff = new unsigned int[sz];                                         // initialize the pointer array
-        int* klabels = new int[sz];                                                         // Initialize parameters
+        num_superpixel = std::min(num_superpixel, sz);                                      // not more superpixels than pixels
         unsigned int blue, green, red;
         int numlabels = 0;
         arma::cube dat_cube_lab;
@@ -1548,6 +1641,14 @@ namespace oimageR {
           image *= 255;
           Rcpp::warning("The input data has values between " + std::to_string(im_MIN) + " and " + std::to_string(im_MAX) +  ". The image-data will be multiplied by the value: 255!");
         }
+        if (image.min() <= -1.0 || image.max() >= 256.0) {                                  // the decimals are cut off below, thus for instance -0.5 becomes 0 and 255.5 becomes 255
+          Rcpp::stop("The pixel values of the input image should be between 0 and 255 (or between 0 and 1)!");
+        }
+        std::vector<unsigned int> vec_pbuff(sz);                                            // the vectors free their memory in case of an error too
+        std::vector<int> vec_klabels(sz);
+        unsigned int* pbuff = vec_pbuff.data();
+        int* klabels = vec_klabels.data();
+
         if (verbose) {
           Rcpp::Rcout << "The input image has the following dimensions: " << image.n_rows << " " << image.n_cols << " " << image.n_slices << std::endl;
         }
@@ -1576,16 +1677,13 @@ namespace oimageR {
             dat_cube_lab = segment_slic.return_lab();                                       // return the initial data in Lab-colour format
           }
         }
-        else if (method == "slico") {
+        else {                                                                              // 'slico'
           SLICO segment_slico;
           segment_slico.PerformSLICO_ForGivenK(pbuff, COLS, ROWS, klabels, numlabels, num_superpixel);            // the compactness parameter is not used in the "slico" method
           segment_slico.DrawContoursAroundSegments(pbuff, klabels, COLS, ROWS, 0xff0000);
           if (return_lab_data) {
             dat_cube_lab = segment_slico.return_lab();                                      // return the initial data in Lab-colour format
           }
-        }
-        else {
-          Rcpp::stop("Invalid 'method' parameter!");
         }
 
         arma::mat ROW_3mat;
@@ -1612,15 +1710,14 @@ namespace oimageR {
         int store_n_cols = arma_3d.n_cols;
 
         arma::mat tmp_slice, tmp_lab;
-        if ( (write_slic != "") || return_slic_data || return_lab_data) {
-          if (CHANNELS == 1) {                                                                 // subset the data for the 2-dimensional case
+        if (CHANNELS == 1) {                                                                   // subset the data for the 2-dimensional case
+          if (!arma_3d.is_empty()) {
             tmp_slice = arma_3d.slice(2);                                                      // save slice 2 because I reverted the 'color' order
             arma_3d.reset();                                                                   // after reseting I have to set-the-size, otherwise it gives an error
-
-            if (return_lab_data) {
-              tmp_lab = dat_cube_lab.slice(2);
-              dat_cube_lab.reset();
-            }
+          }
+          if (return_lab_data) {
+            tmp_lab = dat_cube_lab.slice(0);                                                   // slice 0 is the lightness (L), a and b are about 0 for a gray image
+            dat_cube_lab.reset();
           }
         }
 
@@ -1628,14 +1725,16 @@ namespace oimageR {
           Rcpp::Rcout << "The output image has the following dimensions: " << store_n_rows << " " << store_n_cols << " " << CHANNELS << std::endl;
         }
         if (write_slic != "") {                                                             // write the data to a binary file using armadillo
+          bool saved = (CHANNELS == 1) ? tmp_slice.save(write_slic) : arma_3d.save(write_slic);
+          if (!saved) {
+            Rcpp::stop("The data could not be saved to '" + write_slic + "'!");
+          }
           if (CHANNELS == 1) {
-            tmp_slice.save(write_slic);
             if (!return_slic_data) {
               tmp_slice.reset();            // if 'return_slic_data' is set tp false, reset the size of the cube to zero after saving the data
             }
           }
           else {
-            arma_3d.save(write_slic);
             if (!return_slic_data) {
               arma_3d.reset();              // if 'return_slic_data' is set tp false, reset the size of the cube to zero after saving the data
             }
@@ -1651,8 +1750,6 @@ namespace oimageR {
           }
         }
 
-        if (pbuff) delete [] pbuff;                                                         // Clean up
-        if (klabels) delete [] klabels;
         Rcpp::List all_obj;
 
         if (CHANNELS == 1) {
@@ -1838,7 +1935,7 @@ namespace oimageR {
       // matlab's 'Imfilter' using a 2-dimensional convolution of mode either "same" or "full"  [ in the 'gaborFeatures' method it defaults to 'same' because I use the input image dimensions before the double-for-loop to estimate the output-gabor-features dimensions ]
       //
 
-      arma::Mat<arma::cx_double> IMFILTER(arma::Mat<arma::cx_double> image, arma::Mat<arma::cx_double> kernel, const char* mode = "same") {
+      arma::Mat<arma::cx_double> IMFILTER(const arma::Mat<arma::cx_double>& image, const arma::Mat<arma::cx_double>& kernel, const char* mode = "same") {
 
         return arma::conv2(image, kernel, mode);
       }
@@ -1872,11 +1969,14 @@ namespace oimageR {
 
 
       // Create Gabor-features  [ to utilize in parallelized matrix-like-image loop as is the case in the mnist data ]
+      // 'bank' is an object with the filters of 'gaborFilterBank' (plot_data = true). It is only read, therefore all threads can use the same one
       //
 
-      void gaborFeatures_matrix(arma::Mat<double>& img, int d1 = 1, int d2 = 1, bool downsample_vec = false, bool normalize_features = false) {
+      void gaborFeatures_matrix(const arma::Mat<double>& img, const Gabor_Features& bank, int d1 = 1, int d2 = 1, bool downsample_vec = false, bool normalize_features = false) {
 
-        arma::Mat<arma::cx_double> img_complex = img * z;                                                        // here convert the input image to type complex so that convolution of two complex matrices (image, kernel) is feasible
+        U = bank.U;
+
+        V = bank.V;
 
         int n_elem_outer = img.n_rows * img.n_cols;
 
@@ -1901,17 +2001,16 @@ namespace oimageR {
 
           for (int j = 0; j < V; j++) {                                                                            // don't parallelize the loop (small or no benefit at all)
 
-            arma::Mat<arma::cx_double> tmp_cx_inner = IMFILTER(img_complex, gaborArray(i,j), "same");              // convolution mode defaults to 'same' [ needed so that I can estimate the 'n_elems' of the 'gaborAbs_vec' vector using the 'n_elem_outer' variable before I enter the double for-loop ]
+            // the image is real, therefore two real convolutions give the complex one of 'inner_struct_gabor' : (z * img) * (real + z * imaginary) = -(img * imaginary) + z * (img * real)
+            // convolution mode is 'same' [ needed so that I can estimate the 'n_elems' of the 'gaborAbs_vec' vector using the 'n_elem_outer' variable before I enter the double for-loop ]
 
-            arma::Mat<double> gabor_real = arma::real(tmp_cx_inner);                                               // I modified the initial matlab code and rather than keeping the arma::abs() I kept the arma::real()
+            arma::Mat<double> gabor_real = -arma::conv2(img, bank.gabor_imaginary(i,j), "same");                   // I modified the initial matlab code and rather than keeping the arma::abs() I kept the arma::real()
 
             //---------------------------------------------------------------------- magnitude = sqrt(a^2 + b^2)
 
-            arma::Mat<double> gabor_imag = arma::imag(tmp_cx_inner);
+            arma::Mat<double> gabor_imag = arma::conv2(img, bank.gabor_real(i,j), "same");
 
             arma::mat magnitude = arma::sqrt(gabor_real % gabor_real + gabor_imag % gabor_imag);
-
-            arma::vec gaborMagn_vec = arma::vectorise(magnitude);
 
             //----------------------------------------------------------------------
 
@@ -1920,7 +2019,11 @@ namespace oimageR {
               gabor_real = downsample(gabor_real, d1);
 
               gabor_real = downsample(gabor_real.t(), d2);
+
+              magnitude = downsample(downsample(magnitude, d1).t(), d2).t();                                       // transpose back, so that the magnitude is vectorised column-wise
             }
+
+            arma::vec gaborMagn_vec = arma::vectorise(magnitude);
 
             arma::vec gaborAbs_vec = arma::vectorise(gabor_real);
 
@@ -1959,13 +2062,15 @@ namespace oimageR {
 
       gabor_feats_obj inner_func_gabor(unsigned int i, arma::Mat<double>& img_data, int img_nrow, int img_ncol, int d1, int d2,
 
-                                       int u, int v, int m, int n, bool downsample_vec = false, bool normalize_features = false) {
+                                       const Gabor_Features& bank, bool downsample_vec = false, bool normalize_features = false) {
 
         arma::Mat<double> tmp_mt = arma::reshape(img_data.row(i), img_nrow, img_ncol);
 
-        gaborFilterBank(u, v, m, n, false);
+        tmp_mt.replace(arma::datum::inf, arma::datum::nan);                                // an infinite pixel gives missing values, as in 'gaborFeaturesRcpp'
 
-        gaborFeatures_matrix(tmp_mt, d1, d2, downsample_vec, normalize_features);
+        tmp_mt.replace(-arma::datum::inf, arma::datum::nan);
+
+        gaborFeatures_matrix(tmp_mt, bank, d1, d2, downsample_vec, normalize_features);
 
         arma::Mat<double> local_energy  = arma::sum(arma::pow(gabor_features, 2.0), 0);
 
@@ -1975,7 +2080,23 @@ namespace oimageR {
 
         gabor_features_Magn = arma::vectorise(gabor_features_Magn).t();
 
-        return {mean_aplitude, gabor_features_Magn};
+        return {concat, gabor_features_Magn};
+      }
+
+
+      // the same method with the number of scales 'u', orientations 'v' and the size of the filters 'm', 'n' instead of the 'bank'
+      // [ for other packages that use this header. The filters are computed in each call, therefore the method with the 'bank' is faster for many images ]
+      //
+
+      gabor_feats_obj inner_func_gabor(unsigned int i, arma::Mat<double>& img_data, int img_nrow, int img_ncol, int d1, int d2,
+
+                                       int u, int v, int m, int n, bool downsample_vec = false, bool normalize_features = false) {
+
+        Gabor_Features bank;
+
+        bank.gaborFilterBank(u, v, m, n, true);
+
+        return inner_func_gabor(i, img_data, img_nrow, img_ncol, d1, d2, bank, downsample_vec, normalize_features);
       }
 
 
@@ -2056,8 +2177,6 @@ namespace oimageR {
 
         arma::mat magnitude = arma::sqrt(gabor_real % gabor_real + gabor_imag % gabor_imag);
 
-        arma::vec gaborMagn_vec = arma::vectorise(magnitude);
-
         //----------------------------------------------------------------------
 
         if (downsample_vec) {
@@ -2065,7 +2184,11 @@ namespace oimageR {
           gabor_real = gbf.downsample(gabor_real, d1);
 
           gabor_real = gbf.downsample(gabor_real.t(), d2);
+
+          magnitude = gbf.downsample(gbf.downsample(magnitude, d1).t(), d2).t();                                   // transpose back, so that the magnitude is vectorised column-wise
         }
+
+        arma::vec gaborMagn_vec = arma::vectorise(magnitude);
 
         arma::vec gaborAbs_vec = arma::vectorise(gabor_real);
 
@@ -2298,7 +2421,7 @@ namespace oimageR {
 
                 double angle = angles(m * cellx + i, n * celly + j);
 
-                if (angle == arma::datum::nan) {                                  // exception to avoid error : in case of NA's overwrite angle with a small value close to zero
+                if (std::isnan(angle)) {                                          // exception to avoid error : in case of NA's overwrite angle with a small value close to zero [ the missing gradient is added to the first bin of the cell ]
 
                   angle = 0.000001;
                 }
@@ -2321,6 +2444,53 @@ namespace oimageR {
 
 
 
+      // compute each row of 'out' with 'hog_one(i)' in parallel. An exception must not leave the parallel region (it would end the R session),
+      // therefore keep the one of the first image and raise it after the loop. 'hog_one' must not call R.
+      //
+
+      template <typename Func>
+      void hog_each_image(arma::mat& out, int threads, Func hog_one) {
+
+        #ifdef _OPENMP
+        omp_set_num_threads(threads);
+        #endif
+
+        unsigned int num_images = out.n_rows;
+        unsigned int failed_image = num_images;
+        std::string message;
+
+        #ifdef _OPENMP
+        #pragma omp parallel for schedule(static) shared(out, num_images, failed_image, message, hog_one)
+        #endif
+        for (unsigned int i = 0; i < num_images; i++) {
+
+          try {
+
+            out.row(i) = hog_one(i);
+          }
+          catch (const std::exception& e) {
+
+            #ifdef _OPENMP
+            #pragma omp critical(oimageR_hog_error)
+            #endif
+            {
+              if (i < failed_image) {
+
+                failed_image = i;
+                message = e.what();
+              }
+            }
+          }
+        }
+
+        if (failed_image < num_images) {
+
+          Rcpp::stop("the HOG of image " + std::to_string(failed_image + 1) + " can not be computed: " + message);
+        }
+      }
+
+
+
       // secondary function for the 'HOG_matrix' function
       //
 
@@ -2339,29 +2509,9 @@ namespace oimageR {
 
       arma::mat HOG_matrix(arma::mat& x, int height, int width, int n_divs = 3, int n_bins = 6, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
         arma::mat out(x.n_rows, n_divs * n_divs * n_bins);
 
-        unsigned int i,j;
-
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(out, width, height, x, n_bins, n_divs) private(i,j)
-        #endif
-        for (i = 0; i < out.n_rows; i++) {
-
-          arma::rowvec tmp_hog = inner_hog_mat(x, i, height, width, n_divs, n_bins);
-
-          for (j = 0; j < tmp_hog.n_elem; j++) {
-
-            #ifdef _OPENMP
-            #pragma omp atomic write
-            #endif
-            out(i,j) = tmp_hog(j);
-          }
-        }
+        hog_each_image(out, threads, [&](unsigned int i) { return inner_hog_mat(x, i, height, width, n_divs, n_bins); });
 
         return(out);
       }
@@ -2384,29 +2534,9 @@ namespace oimageR {
 
       arma::mat HOG_array(arma::cube& x, int n_divs = 3, int n_bins = 6, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
         arma::mat out(x.n_slices, n_divs * n_divs * n_bins);
 
-        unsigned int i,j;
-
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(out, n_bins, n_divs, x) private(i,j)
-        #endif
-        for (i = 0; i < out.n_rows; i++) {
-
-          arma::rowvec tmp_hog = inner_hog_array(x, n_divs, n_bins, i);
-
-          for (j = 0; j < tmp_hog.n_elem; j++) {
-
-            #ifdef _OPENMP
-            #pragma omp atomic write
-            #endif
-            out(i,j) = tmp_hog(j);
-          }
-        }
+        hog_each_image(out, threads, [&](unsigned int i) { return inner_hog_array(x, n_divs, n_bins, i); });
 
         return(out);
       }
@@ -2439,7 +2569,7 @@ namespace oimageR {
       }
 
 
-      // convert binary to hexadecimal
+      // convert binary to hexadecimal    [ two characters for every 8 bits, the missing bits of the last group are 0 ]
       //
 
       std::string binary_to_hex(arma::mat x) {
@@ -2456,7 +2586,7 @@ namespace oimageR {
             h += std::pow(2.0, static_cast<double>(UtilF.mod(i,8)));     // static_cast, so that pow(..) works
           }
 
-          if (UtilF.mod(i,8) == 7) {
+          if (UtilF.mod(i,8) == 7 || i + 1 == VEC.n_elem) {
 
             std::stringstream sstream;
 
@@ -2531,35 +2661,19 @@ namespace oimageR {
 
 
 
-      // This function is a secondary function of the 'dct_2d'
+      // the first 'n_coef' coefficients of the discrete cosine transform of each row of x  [ DCT-II, https://en.wikipedia.org/wiki/Discrete_cosine_transform ]
       //
 
-      arma::vec func_dct(arma::vec x) {
+      arma::mat dct_rows(const arma::mat& x, int n_coef) {
 
-        arma::vec res(x.n_elem);
+        arma::mat cosines(x.n_cols, n_coef);
 
-        for (unsigned int k = 0; k < x.n_elem; k++) {
+        for (int k = 0; k < n_coef; k++) {
 
-          res(k) = arma::accu( x.t() * cos(arma::datum::pi / x.n_elem * (UtilF.seq_rcpp(x.n_elem) + 0.5) * k));
+          cosines.col(k) = cos(arma::datum::pi / x.n_cols * (UtilF.seq_rcpp(x.n_cols) + 0.5) * k);
         }
 
-        return(res);
-      }
-
-
-      // discrete cosine transform  [ The DCT-II is probably the most commonly used form , https://en.wikipedia.org/wiki/Discrete_cosine_transform ]
-      //
-
-      arma::mat dct_2d(arma::mat x) {
-
-        arma::mat out(size(x), arma::fill::zeros);
-
-        for (unsigned int i = 0; i < out.n_rows; i++) {
-
-          out.row(i) = arma::conv_to< arma::rowvec >::from(func_dct(arma::conv_to< arma::vec >::from(x.row(i))));
-        }
-
-        return(out);
+        return x * cosines;
       }
 
 
@@ -2582,11 +2696,9 @@ namespace oimageR {
           resiz = UtilF.resize_bilinear_rcpp(gray_image, img_size, img_size);
         }
 
-        arma::mat dcost_cols = dct_2d(resiz.t());               // dct column-wise
+        arma::mat dcost_cols = dct_rows(resiz.t(), hash_size);               // dct column-wise
 
-        arma::mat dcost_rows = dct_2d(dcost_cols.t());            // dct row-wise
-
-        arma::mat dctlowfreq = dcost_rows(arma::span(0, hash_size-1), arma::span(0, hash_size-1));
+        arma::mat dctlowfreq = dct_rows(dcost_cols.t(), hash_size);          // dct row-wise [ only the low frequencies are needed ]
 
         float med = arma::as_scalar(median(arma::vectorise(dctlowfreq)));
 
@@ -2627,11 +2739,9 @@ namespace oimageR {
           resiz = UtilF.resize_bilinear_rcpp(gray_image, img_size, img_size);
         }
 
-        arma::mat dcost_cols = dct_2d(resiz.t());               // dct column-wise
+        arma::mat dcost_cols = dct_rows(resiz.t(), hash_size);               // dct column-wise
 
-        arma::mat dcost_rows = dct_2d(dcost_cols.t());            // dct row-wise
-
-        arma::mat dctlowfreq = dcost_rows(arma::span(0, hash_size-1), arma::span(0, hash_size-1));
+        arma::mat dctlowfreq = dct_rows(dcost_cols.t(), hash_size);          // dct row-wise [ only the low frequencies are needed ]
 
         float med = arma::as_scalar(median(arma::vectorise(dctlowfreq)));
 
@@ -2804,6 +2914,87 @@ namespace oimageR {
 
 
 
+      // check the sizes before the images are hashed in parallel, 'rows' and 'cols' are the dimensions of a single image
+      //
+
+      void check_hash_size(double rows, double cols, int hash_size, int highfreq_factor, int method) {
+
+        if (method > 3 || method < 1) Rcpp::stop("method should be 1,2 or 3");
+
+        if (hash_size < 1) Rcpp::stop("the hash_size should be at least 1");
+
+        if (method == 1) {
+
+          if (highfreq_factor < 1) Rcpp::stop("the highfreq_factor should be at least 1");
+
+          double img_size = static_cast<double>(hash_size) * highfreq_factor;
+
+          if (rows < img_size || cols < img_size) Rcpp::stop("the value of hash_size leads to dimensions greater than the dimensions of the initial image. Hashing an image is meant for down-sampling");
+        }
+
+        if (method == 2 && (hash_size >= rows || hash_size >= cols)) Rcpp::stop("the hash size should be less than the original dimensions of the image");
+
+        if (method == 3 && (hash_size >= rows - 1 || hash_size >= cols - 1)) Rcpp::stop("the hash size should be less than the (original dimensions - 1) of the image");
+      }
+
+
+      // each row of the matrix x is an image with new_width * new_height pixels
+      //
+
+      void check_image_size(arma::mat& x, int new_width, int new_height) {
+
+        if (new_width < 1 || new_height < 1 || static_cast<double>(new_width) * new_height != static_cast<double>(x.n_cols)) {
+
+          Rcpp::stop("new_width times new_height should be equal to the columns of the matrix x");
+        }
+      }
+
+
+      // call 'hash_one(i)' for each image in parallel. An exception must not leave the parallel region (it would end the R session),
+      // therefore keep the one of the first image and raise it after the loop. 'hash_one' must not call R.
+      //
+
+      template <typename Func>
+      void for_each_image(unsigned int num_images, int threads, Func hash_one) {
+
+        #ifdef _OPENMP
+        omp_set_num_threads(threads);
+        #endif
+
+        unsigned int failed_image = num_images;
+        std::string message;
+
+        #ifdef _OPENMP
+        #pragma omp parallel for schedule(static) shared(failed_image, message, hash_one)
+        #endif
+        for (unsigned int i = 0; i < num_images; i++) {
+
+          try {
+
+            hash_one(i);
+          }
+          catch (const std::exception& e) {
+
+            #ifdef _OPENMP
+            #pragma omp critical(oimageR_hash_error)
+            #endif
+            {
+              if (i < failed_image) {
+
+                failed_image = i;
+                message = e.what();
+              }
+            }
+          }
+        }
+
+        if (failed_image < num_images) {
+
+          Rcpp::stop("the hash of image " + std::to_string(failed_image + 1) + " can not be computed: " + message);
+        }
+      }
+
+
       // secondary function for 'hash_image'
       //
 
@@ -2835,47 +3026,17 @@ namespace oimageR {
 
       arma::mat hash_image(arma::mat& x, int new_width, int new_height, std::string& resize_method, int hash_size = 8, int highfreq_factor = 4, int method = 1, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
-        if (method > 3 || method < 1) Rcpp::stop("method should be 1,2 or 3");
-
-        unsigned int wid_heig = new_width * new_height;
-
-        if (wid_heig > x.row(0).n_elem) Rcpp::stop("new_width times new_height should be equal to the columns of the matrix x");
-
-        unsigned int uns_hash_siz = hash_size;
-
-        if (method == 1 && (new_width < hash_size * highfreq_factor || new_height < hash_size * highfreq_factor)) {
-
-          Rcpp::stop("the value of hash_size leads to dimensions greater than the dimensions of the initial image. Hashing an image is meant for down-sampling");}
-
-        if (method == 2 && (uns_hash_siz >= x.n_rows || uns_hash_siz >= x.n_cols)) { Rcpp::stop("the hash size should be less than the original dimensions of the image");}
-
-        if (method == 3 && (uns_hash_siz >= x.n_rows - 1 || uns_hash_siz >= x.n_cols - 1)) { Rcpp::stop("the hash size should be less than the (original dimensions - 1) of the image"); }
+        check_image_size(x, new_width, new_height);
+        check_hash_size(new_width, new_height, hash_size, highfreq_factor, method);
 
         int tmp_cols_h = std::pow(static_cast<double>(hash_size), 2.0);    // static_cast to make pow(..) work AND int conversion, so that n_cols is an integer
 
         arma::mat out(x.n_rows, tmp_cols_h, arma::fill::zeros);
 
-        unsigned int i,k;
+        for_each_image(x.n_rows, threads, [&](unsigned int i) {
 
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(x, new_height, new_width, method, resize_method, highfreq_factor, hash_size, out) private(i,k)
-        #endif
-        for (i = 0; i < x.n_rows; i++) {
-
-          arma::rowvec tmp_vec = inner_hash_im(x, i, new_width, new_height, method, hash_size, highfreq_factor, resize_method);
-
-          for (k = 0; k < tmp_vec.n_elem; k++) {
-
-            #ifdef _OPENMP
-            #pragma omp atomic write
-            #endif
-            out(i,k) = tmp_vec(k);
-          }
-        }
+          out.row(i) = inner_hash_im(x, i, new_width, new_height, method, hash_size, highfreq_factor, resize_method);
+        });
 
         return(out);
       }
@@ -2910,45 +3071,16 @@ namespace oimageR {
 
       arma::mat hash_image_cube(arma::cube& x, std::string& resize_method, int hash_size = 8, int highfreq_factor = 4, int method = 1, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
-        if (method > 3 || method < 1) Rcpp::stop("method should be 1,2 or 3");
-
-        unsigned int uns_hash_siz = hash_size;
-
-        unsigned int uns_hash_freq = hash_size * highfreq_factor;
-
-        if (method == 1 && (x.n_rows < uns_hash_freq || x.n_cols < uns_hash_freq)) {
-
-          Rcpp::stop("the value of hash_size leads to dimensions greater than the dimensions of the initial image. Hashing an image is meant for down-sampling");}
-
-        if (method == 2 && (uns_hash_siz >= x.n_rows || uns_hash_siz >= x.n_cols)) { Rcpp::stop("the hash size should be less than the original dimensions of the image");}
-
-        if (method == 3 && (uns_hash_siz >= x.n_rows - 1 || uns_hash_siz >= x.n_cols - 1)) { Rcpp::stop("the hash size should be less than the (original dimensions - 1) of the image");}
+        check_hash_size(x.n_rows, x.n_cols, hash_size, highfreq_factor, method);
 
         int tmp_cols_h = std::pow(static_cast<double>(hash_size), 2.0);    // static_cast to make pow(..) work AND int conversion, so that n_cols is an integer
 
         arma::mat out(x.n_slices, tmp_cols_h, arma::fill::zeros);
 
-        unsigned int i,k;
+        for_each_image(x.n_slices, threads, [&](unsigned int i) {
 
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(x, method, resize_method, highfreq_factor, hash_size, out) private(i,k)
-        #endif
-        for (i = 0; i < x.n_slices; i++) {
-
-          arma::rowvec tmp_vec = inner_hash_im_cube(x, i, method, hash_size, highfreq_factor, resize_method);
-
-          for (k = 0; k < tmp_vec.n_elem; k++) {
-
-            #ifdef _OPENMP
-            #pragma omp atomic write
-            #endif
-            out(i,k) = tmp_vec(k);
-          }
-        }
+          out.row(i) = inner_hash_im_cube(x, i, method, hash_size, highfreq_factor, resize_method);
+        });
 
         return(out);
       }
@@ -3011,44 +3143,15 @@ namespace oimageR {
 
       std::vector<std::string> hash_image_hex(arma::mat& x, int new_width, int new_height, std::string& resize_method, int hash_size = 8, int highfreq_factor = 4, int method = 1, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
-        if (method > 3 || method < 1) Rcpp::stop("method should be 1,2 or 3");
-
-        unsigned int new_hei_weig = new_width * new_height;
-
-        unsigned int uns_hash_siz = hash_size;
-
-        if (new_hei_weig > x.row(0).n_elem) Rcpp::stop("new_width times new_height should be equal to the columns of the matrix x");
-
-        if (method == 1 && (new_width < hash_size * highfreq_factor || new_height < hash_size * highfreq_factor)) {
-
-          Rcpp::stop("the value of hash_size leads to dimensions greater than the dimensions of the initial image. Hashing an image is meant for down-sampling");}
-
-        if (method == 2 && (uns_hash_siz >= x.n_rows || uns_hash_siz >= x.n_cols)) Rcpp::stop("the hash size should be less than the original dimensions of the image");
-
-        if (method == 3 && (uns_hash_siz >= x.n_rows - 1 || uns_hash_siz >= x.n_cols - 1)) Rcpp::stop("the hash size should be less than the (original dimensions - 1) of the image");
+        check_image_size(x, new_width, new_height);
+        check_hash_size(new_width, new_height, hash_size, highfreq_factor, method);
 
         std::vector<std::string> out(x.n_rows);
 
-        unsigned int i;
+        for_each_image(x.n_rows, threads, [&](unsigned int i) {
 
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(x, new_height, new_width, method, resize_method, highfreq_factor, hash_size, out) private(i)
-        #endif
-        for (i = 0; i < x.n_rows; i++) {
-
-          #ifdef _OPENMP
-          #pragma omp critical
-          #endif
-          {
-            std::string tmp_str = inner_hash_im_hex(x, i, new_width, new_height, resize_method, hash_size, highfreq_factor, method);
-
-            out[i] = tmp_str;
-          }
-        }
+          out[i] = inner_hash_im_hex(x, i, new_width, new_height, resize_method, hash_size, highfreq_factor, method);
+        });
 
         return(out);
       }
@@ -3086,42 +3189,14 @@ namespace oimageR {
 
       std::vector<std::string> hash_image_cube_hex(arma::cube& x, std::string& resize_method, int hash_size = 8, int highfreq_factor = 4, int method = 1, int threads = 1) {
 
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
-
-        if (method > 3 || method < 1) Rcpp::stop("method should be 1,2 or 3");
-
-        unsigned int uns_hash_siz = hash_size;
-
-        unsigned int uns_hash_freq = hash_size * highfreq_factor;
-
-        if (method == 1 && (x.n_rows < uns_hash_freq || x.n_cols < uns_hash_freq)) {
-
-          Rcpp::stop("the value of hash_size leads to dimensions greater than the dimensions of the initial image. Hashing an image is meant for down-sampling");}
-
-        if (method == 2 && (uns_hash_siz >= x.n_rows || uns_hash_siz >= x.n_cols)) Rcpp::stop("the hash size should be less than the original dimensions of the image");
-
-        if (method == 3 && (uns_hash_siz >= x.n_rows - 1 || uns_hash_siz >= x.n_cols - 1)) Rcpp::stop("the hash size should be less than the (original dimensions - 1) of the image");
+        check_hash_size(x.n_rows, x.n_cols, hash_size, highfreq_factor, method);
 
         std::vector<std::string> out(x.n_slices);
 
-        unsigned int i;
+        for_each_image(x.n_slices, threads, [&](unsigned int i) {
 
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(static) shared(x, method, resize_method, highfreq_factor, hash_size, out) private(i)
-        #endif
-        for (i = 0; i < x.n_slices; i++) {
-
-          #ifdef _OPENMP
-          #pragma omp critical
-          #endif
-          {
-            std::string tmp_str = inner_hash_im_cube_hex(x, i, resize_method, hash_size, highfreq_factor, method);
-
-            out[i] = tmp_str;
-          }
-        }
+          out[i] = inner_hash_im_cube_hex(x, i, resize_method, hash_size, highfreq_factor, method);
+        });
 
         return(out);
       }
@@ -3233,7 +3308,93 @@ namespace oimageR {
       }
 
 
-      // warpAffine transformation  [ 3-dimensional ]
+      // inverse of the transformation matrix: (x, y) of the output to (x, y) of the input
+      //
+
+      arma::mat invert_affine(const arma::mat& M) {
+
+        if (M.n_rows != 2 || M.n_cols != 3 || !M.is_finite()) Rcpp::stop("The 'M' parameter must be a numeric matrix with 2 rows, 3 columns and finite values!");
+
+        double ad = M(0,0) * M(1,1);
+        double bc = M(0,1) * M(1,0);
+        double det = ad - bc;
+
+        arma::mat inv(2, 3, arma::fill::zeros);
+        bool invertible = std::abs(det) > 1.0e-12 * (std::abs(ad) + std::abs(bc));       // relative to the 2 products, so that a small scale is not an error
+
+        if (invertible) {
+          inv(0,0) = M(1,1) / det;
+          inv(0,1) = -M(0,1) / det;
+          inv(1,0) = -M(1,0) / det;
+          inv(1,1) = M(0,0) / det;
+          inv(0,2) = -(inv(0,0) * M(0,2) + inv(0,1) * M(1,2));
+          inv(1,2) = -(inv(1,0) * M(0,2) + inv(1,1) * M(1,2));
+        }
+
+        if (!invertible || !inv.is_finite()) Rcpp::stop("The transformation matrix 'M' has no inverse (it maps the image to a line or to a point)!");
+
+        return inv;
+      }
+
+
+      // nearest of the n input pixels 0, 1, ..., n - 1 to the position p. Returns false if p is outside of the image.
+      // Halfway between two pixels it is the first one. The tolerance keeps this independent of rounding errors.
+      // The last pixel reaches up to n, so that an image that is enlarged k times fills k * n pixels.
+      //
+
+      bool nearest_pixel(double p, arma::uword n, arma::uword& idx) {
+
+        const double tol = 1.0e-6;
+        double pos = std::ceil(p - 0.5 - tol);
+
+        if (!(pos >= 0.0 && p < n - tol)) return false;             // also for NaN; the cast of a value that is not inside of the image is undefined behaviour
+
+        idx = std::min(static_cast<arma::uword>(pos), n - 1);
+        return true;
+      }
+
+
+      // each output pixel takes the value of the nearest input pixel (0 if there is none). Every output pixel is written
+      // once, thus the result does not depend on the number of threads.
+      // 'img' has the dimensions rows x cols x slices and 'dst' (filled with 0) the dimensions out_rows x out_cols x slices
+      //
+
+      void warp_inverse(const double* img,
+                        arma::uword rows,
+                        arma::uword cols,
+                        arma::uword slices,
+                        const arma::mat& M,
+                        double* dst,
+                        arma::uword out_rows,
+                        arma::uword out_cols,
+                        int threads) {
+
+        const arma::mat inv = invert_affine(M);                    // an error has to be raised before the parallel region
+        if (threads < 1) Rcpp::stop("The 'threads' parameter must be at least 1!");
+        if (rows == 0 || cols == 0) return;
+
+        const double xx = inv(0,0), xy = inv(0,1), x0 = inv(0,2);
+        const double yx = inv(1,0), yy = inv(1,1), y0 = inv(1,2);
+
+        #ifdef _OPENMP
+        #pragma omp parallel for schedule(static) num_threads(threads)
+        #endif
+        for (arma::uword x = 0; x < out_cols; x++) {
+          for (arma::uword y = 0; y < out_rows; y++) {
+
+            arma::uword col = 0, row = 0;
+
+            if (nearest_pixel(xx * x + xy * y + x0, cols, col) && nearest_pixel(yx * x + yy * y + y0, rows, row)) {
+              for (arma::uword s = 0; s < slices; s++) {
+                dst[(s * out_cols + x) * out_rows + y] = img[(s * cols + col) * rows + row];
+              }
+            }
+          }
+        }
+      }
+
+
+      // warpAffine transformation  [ 3-dimensional ]. The output has C rows and R columns
       //
 
       arma::cube warpAffine(arma::cube& img,
@@ -3241,40 +3402,14 @@ namespace oimageR {
                             arma::uword R,
                             arma::uword C) {
 
-        arma::cube mtr = to_mtx(img);
+        arma::cube dst(C, R, img.n_slices, arma::fill::zeros);
+        warp_inverse(img.memptr(), img.n_rows, img.n_cols, img.n_slices, M, dst.memptr(), C, R, 1);
 
-        arma::uword H = mtr.n_rows;
-        arma::uword V = mtr.n_cols;
-        arma::uword SLICES = mtr.n_slices;
-
-        arma::cube dst = arma::zeros(R, C, SLICES);
-
-        for (arma::uword i = 0; i < H; i++) {
-          for (arma::uword j = 0; j < V; j++) {
-
-            double i_inp = i;
-            double j_inp = j;
-
-            arma::vec iter_vec({i_inp, j_inp});
-            arma::vec dot_vec = arma::affmul(M, iter_vec);
-
-            if ((dot_vec(0) >= 0.0) && (dot_vec(0) < R)) {     // double '&&' to avoid the clang-warning:  "use of bitwise '&' with boolean operands"
-              if ((dot_vec(1) >= 0.0) && (dot_vec(1) < C)) {
-
-                arma::uword i_dst = dot_vec(0);                // if I don't have an unsigned integer then this leads to an 'Undefined Behavior' (UBSAN on Clang), thus the previous 'if' conditions are necessary
-                arma::uword j_dst = dot_vec(1);
-
-                dst.tube(i_dst, j_dst) = mtr.tube(i,j);
-              }
-            }
-          }
-        }
-
-        return to_img(dst);
+        return dst;
       }
 
 
-      // warpAffine transformation  [ 2-dimensional ]
+      // warpAffine transformation  [ 2-dimensional ]. The output has C rows and R columns
       //
 
       arma::mat warpAffine_2d(arma::mat& img,
@@ -3282,46 +3417,11 @@ namespace oimageR {
                               arma::uword R,
                               arma::uword C,
                               int threads = 1) {
-        #ifdef _OPENMP
-        omp_set_num_threads(threads);
-        #endif
 
-        arma::mat mtr = to_mtx_2d(img);
+        arma::mat dst(C, R, arma::fill::zeros);
+        warp_inverse(img.memptr(), img.n_rows, img.n_cols, 1, M, dst.memptr(), C, R, threads);
 
-        arma::uword H = mtr.n_rows;
-        arma::uword V = mtr.n_cols;
-
-        arma::mat dst = arma::zeros(R, C);
-        arma::uword i,j;
-
-        #ifdef _OPENMP
-        #pragma omp parallel for schedule(auto) shared(M, R, C, H, V, dst, mtr) private(i,j) collapse(2)
-        #endif
-        for (i = 0; i < H; i++) {
-          for (j = 0; j < V; j++) {
-
-            double i_inp = i;
-            double j_inp = j;
-
-            arma::vec iter_vec({i_inp, j_inp});
-            arma::vec dot_vec = arma::affmul(M, iter_vec);
-
-            if ((dot_vec(0) >= 0.0) && (dot_vec(0) < R)) {
-              if ((dot_vec(1) >= 0.0) && (dot_vec(1) < C)) {
-
-                arma::uword i_dst = dot_vec(0);            // if I don't have an unsigned integer then this leads to an 'Undefined Behavior' (UBSAN on Clang), thus the previous 'if' conditions are necessary
-                arma::uword j_dst = dot_vec(1);
-
-                #ifdef _OPENMP
-                #pragma omp atomic write
-                #endif
-                dst(i_dst, j_dst) = mtr(i,j);
-              }
-            }
-          }
-        }
-
-        return to_img_2d(dst);
+        return dst;
       }
 
 

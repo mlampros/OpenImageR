@@ -19,9 +19,9 @@ hash_apply(
 \arguments{
 \item{object}{a matrix, a data frame, a 3-dimensional array  (where the third dimension is equal to 3) or a path to a folder of files (images)}
 
-\item{rows}{a number specifying the number of rows of the matrix}
+\item{rows}{a number specifying the number of rows of each image (if the object is a matrix or a data frame then rows times columns must be equal to its number of columns)}
 
-\item{columns}{a number specifying the number of columns of the matrix}
+\item{columns}{a number specifying the number of columns of each image}
 
 \item{hash_size}{an integer specifying the hash size.  IF method = 'phash' : the hash_size * highfreq_factor should be less than number of rows or columns of the gray_image.
 IF method = 'dhash' or 'average_hash' :  the hash_size should be less than number of rows or columns of the gray_image}
@@ -46,6 +46,8 @@ This function takes either a matrix, array or a folder and returns either the bi
 }
 \details{
 This function calculates the binary hash or the hexadecimal hash for various types of objects.
+
+A folder can include gray, RGB and RGBA images (the transparency is ignored) of type .png, .jpeg, .jpg, .tiff or .tif, in upper or lower case. All images of the folder must have the same size.
 }
 \examples{
 

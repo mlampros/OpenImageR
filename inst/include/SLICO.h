@@ -226,8 +226,7 @@ private:
   arma::cube CUBE_LAB;
 };
 
-#endif // !defined(_SLICO_H_INCLUDED_)
-
+// the functions below are 'inline' and inside of the include guard, so that more than one source file of a package can include this header
 
 //##############################################################################################################################################################################################################################
 //##############################################################################################################################################################################################################################
@@ -269,7 +268,7 @@ const int dz10[10] = { 0,  0,  0,  0,  0,  0,  0,  0, -1, 1};
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
 
-SLICO::SLICO()
+inline SLICO::SLICO()
 {
   m_lvec = NULL;
   m_avec = NULL;
@@ -280,7 +279,7 @@ SLICO::SLICO()
   m_bvecvec = NULL;
 }
 
-SLICO::~SLICO()
+inline SLICO::~SLICO()
 {
   if(m_lvec) delete [] m_lvec;
   if(m_avec) delete [] m_avec;
@@ -305,7 +304,7 @@ SLICO::~SLICO()
 }
 
 
-arma::cube SLICO::return_lab() {
+inline arma::cube SLICO::return_lab() {
 
   return CUBE_LAB;
 }
@@ -316,7 +315,7 @@ arma::cube SLICO::return_lab() {
 ///
 /// sRGB (D65 illuninant assumption) to XYZ conversion
 //==============================================================================
-void SLICO::RGB2XYZ(
+inline void SLICO::RGB2XYZ(
     const int&		sR,
     const int&		sG,
     const int&		sB,
@@ -345,7 +344,7 @@ void SLICO::RGB2XYZ(
 //===========================================================================
 ///	RGB2LAB
 //===========================================================================
-void SLICO::RGB2LAB(const int& sR, const int& sG, const int& sB, double& lval, double& aval, double& bval)
+inline void SLICO::RGB2LAB(const int& sR, const int& sG, const int& sB, double& lval, double& aval, double& bval)
 {
   //------------------------
   // sRGB to XYZ conversion
@@ -385,7 +384,7 @@ void SLICO::RGB2LAB(const int& sR, const int& sG, const int& sB, double& lval, d
 ///
 ///	For whole image: overlaoded floating point version
 //===========================================================================
-void SLICO::DoRGBtoLABConversion(
+inline void SLICO::DoRGBtoLABConversion(
     const unsigned int*&		ubuff,
     double*&					lvec,
     double*&					avec,
@@ -428,7 +427,7 @@ void SLICO::DoRGBtoLABConversion(
 ///
 /// For whole volume
 //===========================================================================
-void SLICO::DoRGBtoLABConversion(
+inline void SLICO::DoRGBtoLABConversion(
     const unsigned int**&		ubuff,
     double**&					lvec,
     double**&					avec,
@@ -454,7 +453,7 @@ void SLICO::DoRGBtoLABConversion(
 /// Internal contour drawing option exists. One only needs to comment the if
 /// statement inside the loop that looks at neighbourhood.
 //=================================================================================
-void SLICO::DrawContoursAroundSegments(
+inline void SLICO::DrawContoursAroundSegments(
     unsigned int*			ubuff,
     const int*				labels,
     const int&				width,
@@ -505,7 +504,7 @@ void SLICO::DrawContoursAroundSegments(
 /// Internal contour drawing option exists. One only needs to comment the if
 /// statement inside the loop that looks at neighbourhood.
 //=================================================================================
-void SLICO::DrawContoursAroundSegmentsTwoColors(
+inline void SLICO::DrawContoursAroundSegmentsTwoColors(
     unsigned int*			img,
     const int*				labels,
     const int&				width,
@@ -580,7 +579,7 @@ void SLICO::DrawContoursAroundSegmentsTwoColors(
 //==============================================================================
 ///	DetectLabEdges
 //==============================================================================
-void SLICO::DetectLabEdges(
+inline void SLICO::DetectLabEdges(
     const double*				lvec,
     const double*				avec,
     const double*				bvec,
@@ -614,7 +613,7 @@ void SLICO::DetectLabEdges(
 //===========================================================================
 ///	PerturbSeeds
 //===========================================================================
-void SLICO::PerturbSeeds(
+inline void SLICO::PerturbSeeds(
     vector<double>&				kseedsl,
     vector<double>&				kseedsa,
     vector<double>&				kseedsb,
@@ -665,7 +664,7 @@ void SLICO::PerturbSeeds(
 ///
 /// The k seed values are taken as uniform spatial pixel samples.
 //===========================================================================
-void SLICO::GetLABXYSeeds_ForGivenStepSize(
+inline void SLICO::GetLABXYSeeds_ForGivenStepSize(
     vector<double>&				kseedsl,
     vector<double>&				kseedsa,
     vector<double>&				kseedsb,
@@ -729,7 +728,7 @@ void SLICO::GetLABXYSeeds_ForGivenStepSize(
 ///
 /// The k seed values are taken as uniform spatial pixel samples.
 //===========================================================================
-void SLICO::GetLABXYSeeds_ForGivenK(
+inline void SLICO::GetLABXYSeeds_ForGivenK(
     vector<double>&				kseedsl,
     vector<double>&				kseedsa,
     vector<double>&				kseedsb,
@@ -742,10 +741,10 @@ void SLICO::GetLABXYSeeds_ForGivenK(
   int sz = m_width*m_height;
   double step = sqrt(double(sz)/double(K));
   // int T = step;                                   // I commented this one because it gave : "warning: unused variable 'T' [-Wunused-variable]"
-  int xoff = step/2;
-  int yoff = step/2;
+  int xoff = min(int(step/2), m_width-1);         // keep the first seed inside the image
+  int yoff = min(int(step/2), m_height-1);
 
-  int n(0);int r(0);
+  int r(0);                                       // the grid can have more points than K (which is only a target), all of them are used
   for( int y = 0; y < m_height; y++ )
   {
     int Y = y*step + yoff;
@@ -759,11 +758,6 @@ void SLICO::GetLABXYSeeds_ForGivenK(
 
       int i = Y*m_width + X;
 
-      //_ASSERT(n < K);                   // assert is not allowed on CRAN
-      if (n >= K) {
-        Rcpp::stop("The 'K' parameter (number-of-superpixels) should be bigger than 'n' in the 'SLICO::GetLABXYSeeds_ForGivenK()' function!");
-      }
-
       //kseedsl[n] = m_lvec[i];
       //kseedsa[n] = m_avec[i];
       //kseedsb[n] = m_bvec[i];
@@ -774,7 +768,6 @@ void SLICO::GetLABXYSeeds_ForGivenK(
       kseedsb.push_back(m_bvec[i]);
       kseedsx.push_back(X);
       kseedsy.push_back(Y);
-      n++;
     }
     r++;
   }
@@ -804,7 +797,7 @@ void SLICO::GetLABXYSeeds_ForGivenK(
 // /// SLICO (or SLIC Zero) dynamically varies only the compactness factor S,
 // /// not the step size S.
 // //===========================================================================
-void SLICO::PerformSuperpixelSegmentation_VariableSandM (
+inline void SLICO::PerformSuperpixelSegmentation_VariableSandM (
     vector<double>&				kseedsl,
     vector<double>&				kseedsa,
     vector<double>&				kseedsb,
@@ -889,6 +882,29 @@ void SLICO::PerformSuperpixelSegmentation_VariableSandM (
       }
     }
     //-----------------------------------------------------------------
+    // A pixel outside of all search windows takes the label of the
+    // nearest seed, so that a label of -1 is never used as an index
+    //-----------------------------------------------------------------
+    for( int i = 0; i < sz; i++ )
+    {
+      if( klabels[i] >= 0 ) continue;
+      distxy[i] = DBL_MAX;
+      for( int n = 0; n < numk; n++ )
+      {
+        double d = (i%m_width - kseedsx[n])*(i%m_width - kseedsx[n]) +
+          (i/m_width - kseedsy[n])*(i/m_width - kseedsy[n]);
+        if( d < distxy[i] )
+        {
+          distxy[i] = d;
+          klabels[i] = n;
+        }
+      }
+      int n = klabels[i];
+      distlab[i] = (m_lvec[i] - kseedsl[n])*(m_lvec[i] - kseedsl[n]) +
+        (m_avec[i] - kseedsa[n])*(m_avec[i] - kseedsa[n]) +
+        (m_bvec[i] - kseedsb[n])*(m_bvec[i] - kseedsb[n]);
+    }
+    //-----------------------------------------------------------------
     // Assign the max color distance for a cluster
     //-----------------------------------------------------------------
     if(0 == numitr)
@@ -931,16 +947,13 @@ void SLICO::PerformSuperpixelSegmentation_VariableSandM (
     {for( int k = 0; k < numk; k++ )
     {
       //_ASSERT(clustersize[k] > 0);                   // assert is not allowed on CRAN
-      if (clustersize[k] <= 0) {
-        Rcpp::stop("The 'clustersize[k]' variable should be greater than '0' in the 'SLICO::PerformSuperpixelSegmentation_VariableSandM()' function!");
-      }
-
-      if( clustersize[k] <= 0 ) clustersize[k] = 1;
+      if( clustersize[k] <= 0 ) continue;              // a seed without pixels (for instance two seeds at the same pixel) stays where it is
       inv[k] = 1.0/double(clustersize[k]);//computing inverse now to multiply, than divide later
     }}
 
     {for( int k = 0; k < numk; k++ )
     {
+      if( clustersize[k] <= 0 ) continue;
       kseedsl[k] = sigmal[k]*inv[k];
       kseedsa[k] = sigmaa[k]*inv[k];
       kseedsb[k] = sigmab[k]*inv[k];
@@ -986,7 +999,7 @@ void SLICO::PerformSuperpixelSegmentation_VariableSandM (
 ///		2. if a certain component is too small, assigning the previously found
 ///		    adjacent label to this component, and not incrementing the label.
 //===========================================================================
-void SLICO::EnforceLabelConnectivity(
+inline void SLICO::EnforceLabelConnectivity(
     const int*					labels,//input labels that need to be corrected to remove stray labels
     const int&					width,
     const int&					height,
@@ -1087,7 +1100,7 @@ void SLICO::EnforceLabelConnectivity(
 ///
 /// There is option to save the labels if needed.
 //===========================================================================
-void SLICO::PerformSLICO_ForGivenStepSize(
+inline void SLICO::PerformSLICO_ForGivenStepSize(
     const unsigned int*			ubuff,
     const int					width,
     const int					height,
@@ -1147,7 +1160,7 @@ void SLICO::PerformSLICO_ForGivenStepSize(
  * I [ Mouselimis Lampros ] removed the "m" parameter (compactness factor) as the 'SLICO' method adjusts it dynamically / differently for each superpixel in comparison to 'SLIC' ]
  */
 
-void SLICO::PerformSLICO_ForGivenK(
+inline void SLICO::PerformSLICO_ForGivenK(
     const unsigned int*			ubuff,
     const int					width,
     const int					height,
@@ -1200,3 +1213,5 @@ void SLICO::PerformSLICO_ForGivenK(
   {for(int i = 0; i < sz; i++ ) klabels[i] = nlabels[i];}
   if(nlabels) delete [] nlabels;
 }
+
+#endif // !defined(_SLICO_H_INCLUDED_)

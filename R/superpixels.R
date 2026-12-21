@@ -2,12 +2,12 @@
 #' SLIC and SLICO superpixel implementations
 #'
 #'
-#' @param input_image either a 2-dimensional or a 3-dimensional input image where the third dimension is equal to 3 (the range of the pixel values should be preferably in the range 0 to 255)
+#' @param input_image either a 2-dimensional or a 3-dimensional input image where the third dimension is equal to 3 (the pixel values should be in the range 0 to 255, or in the range 0 to 1 in which case they are multiplied by 255. Missing, infinite or other values give an error)
 #' @param method a character string specifying the method to use. Either "slic" or "slico"
-#' @param superpixel a numeric value specifying the number of superpixels to use
+#' @param superpixel a numeric value specifying the number of superpixels to use (at least 1). It is a target, the resulting number of superpixels can be smaller or bigger. A value bigger than the number of pixels is reduced to the number of pixels
 #' @param compactness a numeric value specifying the compactness parameter. The \emph{compactness} parameter is needed only if \emph{method} is "slic". The "slico" method adaptively chooses the compactness parameter for each superpixel differently.
 #' @param return_slic_data a boolean. If TRUE then the resulted slic or slico data will be returned
-#' @param return_lab_data a boolean. If TRUE then the Lab data will be returned ( the Lab-colour format )
+#' @param return_lab_data a boolean. If TRUE then the Lab data will be returned ( the Lab-colour format ). For a 2-dimensional image this is a matrix with the lightness (L)
 #' @param return_labels a boolean. If TRUE then the labels will be returned
 #' @param write_slic a character string. If not an empty string ("") then it should be a path to the output file with extension .bin ( for instance "/my_dir/output.bin" ). The data will be saved in binary format.
 #' @param verbose a boolean. If TRUE then information will be printed in the R session
@@ -52,6 +52,10 @@ superpixels = function(input_image, method = "slic", superpixel = 200, compactne
   if (inherits(input_image, 'matrix')) {                                    # in case of a 'matrix' convert it to an array with 1 slice [ for instance dims = c(128, 128, 1) ]
     input_image = array(data = input_image, dim = c(dim(input_image), 1))
   }
+  num_pixels = prod(dim(input_image)[1:2])
+  if (is.numeric(superpixel) && isTRUE(superpixel > num_pixels)) {          # reduce it here, because a value above the biggest integer (or Inf) would become NA in the C++ code
+    superpixel = num_pixels
+  }
 
   dat = interface_superpixels(input_image, method, superpixel, compactness, return_slic_data,
                               return_lab_data, return_labels, write_slic, verbose)
@@ -79,7 +83,8 @@ superpixels = function(input_image, method = "slic", superpixel = 200, compactne
 #' @details
 #'
 #' If the \emph{non_overlapping_superpixels} parameter is set to \emph{FALSE} then : the \emph{superpixel_bbox} function returns the bounding box for the labels of the \emph{superpixels} function. The
-#' output is a matrix which contains the min and max indices of the x-y-coordinates and the corresponding unique superpixel labels.
+#' output is a matrix which contains the min and max indices of the x-y-coordinates and the corresponding unique superpixel labels. The labels can be any numbers (for instance those of a cropped label matrix), each row
+#' of the output is one label in increasing order.
 #'
 #' If the \emph{non_overlapping_superpixels} parameter is set to \emph{TRUE} then : the \emph{superpixel_bbox} function returns besides the previously explained matrix also the overlapping indices for each
 #' superpixel. These indices can be used to overwrite pixels with a specific value (say 0.0), which might appear in two superpixels simultaneously. This feature might be useful in case a user
@@ -175,7 +180,7 @@ superpixel_bbox = function(superpixel_labels, non_overlapping_superpixels = FALS
 #'
 #'
 #' @param superpixel_labels a matrix. The \emph{superpixel_labels} parameter corresponds to the output \emph{labels} of the \emph{superpixels} function
-#' @param superpixel_subset a numeric or integer vector specifying the subset of superpixel segments.
+#' @param superpixel_subset a numeric or integer vector specifying the subset of superpixel segments. Labels that do not exist are ignored with a warning, and it is an error if none of them exists
 #' @details
 #' This function should be utilized to return the bounding box for a subset of superpixel segments. To compute the bounding box for all superpixels use the \emph{superpixel_bbox} function.
 #' @export
@@ -336,10 +341,12 @@ load_binary = function(path, type) {
 #' Conversion of RGB to Lab colour type
 #'
 #'
-#' @param input_data a 3-dimensional array (RGB image) where the third dimension is equal to 3
+#' @param input_data a 3-dimensional array (RGB image) where the third dimension is equal to 3. The pixel values should be in the range 0 to 255 or in the range 0 to 1
 #' @export
 #' @details
 #' Meaning: RGB (Red-Green-Blue) to LAB (Lightness, A-colour-dimension, B-colour-dimension) colour conversion
+#'
+#' If the maximum of the image is at most 1, then the range of the pixel values is taken as 0 to 1, otherwise as 0 to 255. The lightness is between 0 (black) and 100 (white). A pixel with a missing value is missing in all 3 output channels.
 #' @references
 #' https://www.epfl.ch/labs/ivrl/research/snic-superpixels/
 #' @examples
@@ -354,8 +361,7 @@ load_binary = function(path, type) {
 
 RGB_to_Lab = function(input_data) {
 
-  if (is.na(dim(input_data)[3])) stop("The 'input_data' parameter should be a 3-dimensional data object where the third dimension is equal to 3", call. = F)
-  if (length(dim(input_data)) > 3) stop("The 'input_data' parameter should be a 3-dimensional data object where the third dimension is equal to 3", call. = F)
+  if (length(dim(input_data)) != 3 || dim(input_data)[3] != 3) stop("The 'input_data' parameter should be a 3-dimensional data object where the third dimension is equal to 3", call. = F)
   return(rgbtolab(input_data))
 }
 
@@ -364,9 +370,17 @@ RGB_to_Lab = function(input_data) {
 #'
 #'
 #' @param input_data a 3-dimensional array (RGB image) where the third dimension is equal to 3
+#' @return a 3-dimensional array with the hue, the saturation and the value in the first, second and third slice
 #' @export
 #' @details
 #' Meaning: RGB (Red-Green-Blue) to HSV (Hue, Saturation, Value) colour conversion
+#'
+#' The formulas are those of the HSI colour model, therefore the result differs from the \code{grDevices::rgb2hsv} function:
+#' \itemize{
+#'   \item the hue is an angle in radians between 0 and 2 * pi. Gray and black pixels have no hue, for them the function returns pi / 2
+#'   \item the saturation is 1 - 3 * min(R, G, B) / (R + G + B), and 0 for black pixels
+#'   \item the value is the mean of R, G and B, in the units of the input
+#' }
 #' @examples
 #'
 #' library(OpenImageR)
@@ -379,8 +393,7 @@ RGB_to_Lab = function(input_data) {
 
 RGB_to_HSV = function(input_data) {
 
-  if (is.na(dim(input_data)[3])) stop("The 'input_data' parameter should be a 3-dimensional data object where the third dimension is equal to 3", call. = F)
-  if (length(dim(input_data)) > 3) stop("The 'input_data' parameter should be a 3-dimensional data object where the third dimension is equal to 3", call. = F)
+  if (length(dim(input_data)) != 3 || dim(input_data)[3] != 3) stop("The 'input_data' parameter should be a 3-dimensional data object where the third dimension is equal to 3", call. = F)
   return(RGB_to_hsv(input_data))
 }
 
