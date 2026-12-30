@@ -8,10 +8,9 @@
 #        - https://github.com/orgs/community/discussions/25768#discussioncomment-3249184
 #..........................................................................................................
 
+# only on a push: pull requests, for example of dependabot, have no access to DOCKER_PASSWORD
 on:
   push:
-    branches: [main, master]
-  pull_request:
     branches: [main, master]
 
 name: docker_img

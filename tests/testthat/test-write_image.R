@@ -25,9 +25,11 @@ testthat::test_that("if the file_name is not a valid path it returns an error", 
 })
 
 
+# the values are between 0 and 1, as writePNG(), writeJPEG() and writeTIFF() expect
+
 testthat::test_that("writeImage saves a .png successfully", {
 
-  x = matrix(100, 10, 10)
+  x = matrix(0.5, 10, 10)
 
   sav = writeImage(x, 'SAV_DEL.png')
 
@@ -39,7 +41,7 @@ testthat::test_that("writeImage saves a .png successfully", {
 
 testthat::test_that("writeImage saves a .png successfully, in case of data frame", {
 
-  x = data.frame(matrix(100, 10, 10))
+  x = data.frame(matrix(0.5, 10, 10))
 
   sav = writeImage(x, 'SAV_DEL.png')
 
@@ -51,7 +53,7 @@ testthat::test_that("writeImage saves a .png successfully, in case of data frame
 
 testthat::test_that("writeImage saves a .jpg successfully", {
 
-  x = matrix(100, 10, 10)
+  x = matrix(0.5, 10, 10)
 
   sav = writeImage(x, 'SAV_DEL.jpg')
 
@@ -75,7 +77,7 @@ testthat::test_that("writeImage saves a .jpeg successfully", {
 
 testthat::test_that("writeImage saves a .tiff successfully", {
 
-  x = matrix(100, 10, 10)
+  x = matrix(0.5, 10, 10)
 
   sav = writeImage(x, 'SAV_DEL.tiff')
 
