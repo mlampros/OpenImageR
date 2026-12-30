@@ -397,7 +397,7 @@ augm = Augmentation(im, flip_mode = 'horizontal', crop_width = 20:460, crop_heig
 ```
 
     ## 
-    ## time to complete : 0.02830577 secs
+    ## time to complete : 0.02792931 secs
 
 ``` r
 
@@ -555,7 +555,7 @@ res = HOG_apply(tmp_arr, cells = 2, orientations = 3)
 ```
 
     ## 
-    ## time to complete : 0.006119728 secs
+    ## time to complete : 0.004601002 secs
 
 ``` r
 
@@ -843,7 +843,7 @@ hapl_hash = hash_apply(path, hash_size = 6, method = "dhash", mode = "hash", thr
 ```
 
     ## 
-    ## time to complete : 0.004650116 secs
+    ## time to complete : 0.004068136 secs
 
 ``` r
 
@@ -866,7 +866,7 @@ hapl_bin = hash_apply(path, hash_size = 6, method = "dhash", mode = "binary", th
 ```
 
     ## 
-    ## time to complete : 0.004068613 secs
+    ## time to complete : 0.003550053 secs
 
 ``` r
 

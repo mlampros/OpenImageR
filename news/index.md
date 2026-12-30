@@ -157,6 +157,14 @@
   The bounding boxes do not change.
 - The *‘load_binary()’* function now gives an error if the file does not
   exist or can not be read (before, it returned an empty matrix).
+- I fixed the *‘writeImage()’* function for images with values from 0 to
+  255, such as the output of *‘resizeImage()’*: the values are now
+  divided by 255 before they are saved (before, the function saved a
+  wrong image without an error or a warning). Images with values from 0
+  to 1 are saved as before. **Results can change**: an image with
+  negative values or with values above 255 now gives an error, because
+  it was not saved correctly (*‘NormalizeObject()’* brings the values to
+  the range 0 to 1).
 - More than one C++ file of another package can now include the C++
   headers of this package (before, the linker stopped with multiple
   definitions).
