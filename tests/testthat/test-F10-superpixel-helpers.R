@@ -123,10 +123,9 @@ testthat::test_that("the time of superpixel_bbox() does not grow with the number
   testthat::skip_on_cran()
 
   m = label_blocks(1024, 32)                                                # 1024 labels
-  elapsed = function(f) min(sapply(1:3, function(i) system.time(f())[["elapsed"]]))
 
-  t_new = elapsed(function() superpixel_bbox(m))
-  t_ref = elapsed(function() for (i in 1:3) unique(as.vector(m)))           # a fixed amount of work on the same pixels
+  t_new = seconds_per_call(function() superpixel_bbox(m))
+  t_ref = seconds_per_call(function() for (i in 1:3) unique(as.vector(m)))  # a fixed amount of work on the same pixels
 
   testthat::expect_lt(t_new, 5 * t_ref)
 })

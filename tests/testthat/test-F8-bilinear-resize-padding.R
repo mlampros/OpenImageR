@@ -316,9 +316,7 @@ testthat::test_that("resizeImage() and padding() do not change their input", {
 # speed
 #------
 
-# elapsed time relative to a base R operation on an image of the same size, the best of 3
-
-best = function(fun) min(sapply(1:3, function(i) system.time(fun())[['elapsed']]))
+# time relative to a base R operation on an image of the same size (see helper-time.R)
 
 
 testthat::test_that("a bilinear resize and padding() fill their result once", {
@@ -327,8 +325,8 @@ testthat::test_that("a bilinear resize and padding() fill their result once", {
 
   x = random_image(1024, 1024, 12)
 
-  base_r = best(function() for (i in 1:3) t(x) + 1)
+  base_r = seconds_per_call(function() t(x) + 1)
 
-  testthat::expect_lt(best(function() for (i in 1:3) resizeImage(x, 1024, 1024, 'bilinear')) / base_r, 10)
-  testthat::expect_lt(best(function() for (i in 1:3) padding(x, 1126, 1126)) / base_r, 8)
+  testthat::expect_lt(seconds_per_call(function() resizeImage(x, 1024, 1024, 'bilinear')) / base_r, 10)
+  testthat::expect_lt(seconds_per_call(function() padding(x, 1126, 1126)) / base_r, 8)
 })

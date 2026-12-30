@@ -316,13 +316,11 @@ testthat::test_that("phash computes the cosines once per image", {
   arr = as_array(images)
   D = outer(0:63, 0:63, function(k, i) cos(pi / 64 * (i + 0.5) * k))
 
-  elapsed = function(f) min(replicate(3, system.time(f())[['elapsed']]))
-
   # the size of the transform is 64 x 64 pixels, the reference are the same transforms as matrix products in R
 
-  in_r = elapsed(function() for (m in images) D %*% m %*% t(D))
+  in_r = seconds_per_call(function() for (m in images) D %*% m %*% t(D))
 
-  testthat::expect_lt(elapsed(function() quiet(hash_apply(arr, hash_size = 8, highfreq_factor = 8, method = 'phash'))) / in_r, 5)
+  testthat::expect_lt(seconds_per_call(function() quiet(hash_apply(arr, hash_size = 8, highfreq_factor = 8, method = 'phash'))) / in_r, 5)
 })
 
 

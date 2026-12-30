@@ -156,11 +156,11 @@ testthat::test_that("the time of a dilation does not grow with the number of pix
   set.seed(5)
   x = matrix(runif(300 * 300), 300, 300)
 
-  elapsed = function(size) min(sapply(1:3, function(i) system.time(for (k in 1:5) dilationErosion(x, c(size, size)))[['elapsed']]))
+  seconds = function(size) seconds_per_call(function() dilationErosion(x, c(size, size)))
 
   # a window of 41 x 41 has 187 times the pixels, but only 14 times the rows and columns of a window of 3 x 3
 
-  testthat::expect_lt(elapsed(41), 30 * max(elapsed(3), 0.002))
+  testthat::expect_lt(seconds(41) / seconds(3), 30)
 })
 
 
