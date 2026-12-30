@@ -1,11 +1,9 @@
 
-[![tic](https://github.com/mlampros/OpenImageR/workflows/tic/badge.svg?branch=master)](https://github.com/mlampros/OpenImageR/actions)
-[![codecov.io](https://codecov.io/github/mlampros/OpenImageR/coverage.svg?branch=master)](https://codecov.io/github/mlampros/OpenImageR?branch=master)
+[![R-CMD-check](https://github.com/mlampros/OpenImageR/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/mlampros/OpenImageR/actions/workflows/R-CMD-check.yaml)
 [![CRAN_Status_Badge](http://www.r-pkg.org/badges/version/OpenImageR)](http://cran.r-project.org/package=OpenImageR)
 [![Downloads](http://cranlogs.r-pkg.org/badges/grand-total/OpenImageR?color=blue)](http://www.r-pkg.org/pkg/OpenImageR)
-<a href="https://www.buymeacoffee.com/VY0x8snyh" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" height="21px" ></a>
 [![](https://img.shields.io/docker/automated/mlampros/openimager.svg)](https://hub.docker.com/r/mlampros/openimager)
-[![Dependencies](https://tinyverse.netlify.com/badge/OpenImageR)](https://cran.r-project.org/package=OpenImageR)
+[![status](https://tinyverse.netlify.app/badge/OpenImageR)](https://CRAN.R-project.org/package=OpenImageR)
 
 
 ## OpenImageR
@@ -223,8 +221,8 @@ If you use the code of this repository in your paper or research please cite bot
 @Manual{,
   title = {{OpenImageR}: An Image Processing Toolkit},
   author = {Lampros Mouselimis},
-  year = {2023},
-  note = {R package version 1.3.0},
+  year = {2026},
+  note = {R package version 1.3.1},
   url = {https://CRAN.R-project.org/package=OpenImageR},
 }
 ```

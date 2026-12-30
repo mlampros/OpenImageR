@@ -307,7 +307,7 @@ imageShow(gcor)
 
 #### ZCAwhiten
 
-[**Whitening** (or sphering)](http://ufldl.stanford.edu/wiki/index.php/Whitening) is the preprocessing needed for some algorithms. If we are training on images, the raw input is redundant, since adjacent pixel values are highly correlated. The purpose of whitening is to reduce the correlation between features and to return features with the same variance,
+**Whitening** (or sphering) (`https://ufldl.stanford.edu/wiki/index.php/Whitening`) is the preprocessing needed for some algorithms. If we are training on images, the raw input is redundant, since adjacent pixel values are highly correlated. The purpose of whitening is to reduce the correlation between features and to return features with the same variance,
 
 ```{r fig.width = 1.0, fig.height = 1.0, echo = T, eval = T}
 
@@ -321,7 +321,7 @@ imageShow(res)
 
 #### dilationErosion
 
-[**Dilation** and **erosion**](https://www.mathworks.com/help/images/morphological-dilation-and-erosion.html) are the most basic morphological operations. Dilation adds pixels to the boundaries of objects in an image, while erosion removes pixels on object boundaries,
+**Dilation** and **erosion** (`https://www.mathworks.com/help/images/morphological-dilation-and-erosion.html`) are the most basic morphological operations. Dilation adds pixels to the boundaries of objects in an image, while erosion removes pixels on object boundaries,
 
 ```{r fig.width = 1.0, fig.height = 1.0, echo = T, eval = T}
 
@@ -479,7 +479,7 @@ res
 ```
 
 
-### [image hashing](https://www.hackerfactor.com/blog/?/archives/432-Looks-Like-It.html)
+### image hashing (`https://www.hackerfactor.com/blog/?/archives/432-Looks-Like-It.html`)
 
 The image hashing functions (*average_hash*, *dhash*, *phash*, *invariant_hash*, *hash_apply*) of the OpenImageR package are implemented in the way **perceptual hashing** works. Perceptual hashing is the use of an algorithm that produces a fingerprint of images (in OpenImageR those fingerprints are *binary features* or *hexadecimal hashes*). The difference between cryptographic and image hashing is that the latter tries to find similar and not exact matches. In cryptographic hashing small differences of the hashes lead to entirely different output, which is not the case for perceptual hashing. A practical application of image hashing would be to compare a database of already created image hashes with a new hash (image) to find similar images in the database.
 
@@ -535,7 +535,7 @@ as.vector(ph_bin)
 <br>
 
 
-###### [dhash](https://www.hackerfactor.com/blog/index.php?/archives/529-Kind-of-Like-That.html)
+###### dhash (`https://www.hackerfactor.com/blog/index.php?/archives/529-Kind-of-Like-That.html`)
 
 
 In comparison to average_hash and phash, the **dhash** algorithm takes into consideration the difference between adjacent pixels. In the same way as with the average_hash, the resulting hash won't change if the image is scaled or the aspect ratio changes. Increasing or decreasing the brightness or contrast, or even altering the colors won't dramatically change the hash value. Even complex adjustments like gamma corrections and color profiles have only a small impact on the result,

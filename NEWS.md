@@ -29,6 +29,7 @@
 * The *'superpixel_bbox()'* function now works for any labels, such as the labels of a cropped image or labels that start at 1 (before, they gave an error), and its time no longer grows with the number of labels. The *'superpixel_bbox_subset()'* function gives a clear error if none of the labels exists and a warning if only some of them exist. The bounding boxes do not change.
 * The *'load_binary()'* function now gives an error if the file does not exist or can not be read (before, it returned an empty matrix).
 * More than one C++ file of another package can now include the C++ headers of this package (before, the linker stopped with multiple definitions).
+* I removed the `SystemRequirements` from the DESCRIPTION file.
 
 
 ## OpenImageR 1.3.0
@@ -85,7 +86,7 @@
 
 ## OpenImageR 1.2.1
 
-* I've fixed an mistake in the code of the *RGB_to_HSV()* function in the *inst/include/OpenImageRheader.h* file related to an [StackOverflow issue](https://stackoverflow.com/q/70183472)
+* I've fixed an mistake in the code of the *RGB_to_HSV()* function in the *inst/include/OpenImageRheader.h* file related to an StackOverflow issue (`https://stackoverflow.com/q/70183472`)
 * I've added the *'normalize_pixels'* parameter to the *'resizeImage()'* function and I've set it to FALSE so that output pixel values are not normalized by default
 
 
@@ -203,7 +204,7 @@ I did OpenMP optional for all cpp files due to the fact that the OSX OS does not
 
 I removed the floor() function from the lines 45, 46 of the hog_features.cpp, because otherwise Solaris OS throws the following error:
 
-* error: call of overloaded ‘floor(int)’ is ambiguous
+* error: call of overloaded ???floor(int)??? is ambiguous
 
 
 I can not fix the following error in the hog_features.cpp file for the r-oldrel-windows platform as it has either to do with the RcppArmadillo version or is GCC specific,

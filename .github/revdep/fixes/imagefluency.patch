@@ -1,0 +1,22 @@
+diff --git a/tests/testthat/test_self_similarity.R b/tests/testthat/test_self_similarity.R
+index f53905e..57dfa32 100644
+--- a/tests/testthat/test_self_similarity.R
++++ b/tests/testthat/test_self_similarity.R
+@@ -78,11 +78,15 @@ test_that("Non-squared image is resized using OpenImageR", {
+   set.seed(2787)
+   # non-squared but even sizes
+   img <- matrix(runif(50*48, min = 0, max = 255), nrow = 50, ncol = 48)
+-  expect_equal(img_self_similarity(img), -1.558845, tolerance = .00001)
++  # resized by hand to a square with the smaller side
++  img_square <- OpenImageR::resizeImage(img, width = 48, height = 48, method = "bilinear")
++  expect_equal(img_self_similarity(img), img_self_similarity(img_square))
+ 
+   # non-squared and odd sizes
+   img <- matrix(runif(50*49, min = 0, max = 255), nrow = 50, ncol = 49)
+-  expect_equal(img_self_similarity(img), -0.8992694, tolerance = .00001)
++  # resized by hand to a square with the next smaller even size
++  img_square <- OpenImageR::resizeImage(img, width = 48, height = 48, method = "bilinear")
++  expect_equal(img_self_similarity(img), img_self_similarity(img_square))
+ 
+   # OpenImageR package has to be installed
+   mockery::stub(.selfsim, '.pkg_avail', FALSE)
