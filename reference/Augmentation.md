@@ -39,13 +39,15 @@ Augmentation(
 
 - crop_width:
 
-  an integer specifying the new width of the image, after the image is
-  cropped. Corresponds to the image-rows.
+  a sequence with the image-rows to keep when the image is cropped, for
+  instance 1:50 for the first 50 rows (as in the
+  [`cropImage`](https://mlampros.github.io/OpenImageR/reference/cropImage.md)
+  function with type = 'user_defined')
 
 - crop_height:
 
-  an integer specifying the new height of the image, after the image is
-  cropped. Corresponds to the image-columns.
+  a sequence with the image-columns to keep when the image is cropped,
+  for instance 1:50 for the first 50 columns
 
 - resiz_width:
 
@@ -84,7 +86,8 @@ Augmentation(
 - zca_comps:
 
   an integer specifying the number of components to keep by zca
-  whitening, when svd is performed
+  whitening, when svd is performed. It can be at most equal to the
+  number of image-rows after the image is cropped and resized
 
 - zca_epsilon:
 
@@ -93,7 +96,10 @@ Augmentation(
 - image_thresh:
 
   the threshold parameter, by image thresholding, should be between 0
-  and 1 if the data is normalized or between 0-255 otherwise
+  and 1 if the data is normalized or between 0-255 otherwise. Pixel
+  values above the threshold become 1 and all others 0 (as in the
+  [`image_thresholding`](https://mlampros.github.io/OpenImageR/reference/image_thresholding.md)
+  function)
 
 - padded_value:
 

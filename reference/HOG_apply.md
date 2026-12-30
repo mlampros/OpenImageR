@@ -63,6 +63,16 @@ HOG-descriptors (histogram of oriented gradients) for each row (if
 matrix or data frame), for each array-slice (if array) or for each file
 (if path to a folder of images).
 
+A folder can include gray, RGB and RGBA images (the transparency is
+ignored) of type .png, .jpeg, .jpg, .tiff or .tif, in upper or lower
+case. All images of the folder must have the same size.
+
+A missing pixel (NA, NaN) gives a missing value in the first orientation
+of each cell that includes the pixel or one of its (up to 8) neighbours.
+The other orientations of these cells do not include the missing
+gradients, and all other cells are not affected. An infinite pixel gives
+missing or infinite values in the same cells.
+
 ## Examples
 
 ``` r

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OpenImageR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -94,6 +94,9 @@ the 2nd sublist is the matrix of the hog descriptors.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>This function takes as input either a matrix, a data frame, a 3-dimensional array (where the third dimension is equal to 3) or a character path to a folder of files (images). It returns the HOG-descriptors
 (histogram of oriented gradients) for each row (if matrix or data frame), for each array-slice (if array) or for each file (if path to a folder of images).</p>
+<p>A folder can include gray, RGB and RGBA images (the transparency is ignored) of type .png, .jpeg, .jpg, .tiff or .tif, in upper or lower case. All images of the folder must have the same size.</p>
+<p>A missing pixel (NA, NaN) gives a missing value in the first orientation of each cell that includes the pixel or one of its (up to 8) neighbours. The other orientations of these
+cells do not include the missing gradients, and all other cells are not affected. An infinite pixel gives missing or infinite values in the same cells.</p>
     </div>
 
     <div class="section level2">

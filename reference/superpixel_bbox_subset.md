@@ -18,7 +18,8 @@ superpixel_bbox_subset(superpixel_labels, superpixel_subset)
 - superpixel_subset:
 
   a numeric or integer vector specifying the subset of superpixel
-  segments.
+  segments. Labels that do not exist are ignored with a warning, and it
+  is an error if none of them exists
 
 ## Details
 

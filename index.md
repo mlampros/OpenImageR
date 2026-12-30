@@ -233,7 +233,7 @@ cite both **OpenImageR** and the **original articles / software**
   title = {{OpenImageR}: An Image Processing Toolkit},
   author = {Lampros Mouselimis},
   year = {2026},
-  note = {R package version 1.4.0},
+  note = {R package version 1.3.1},
   url = {https://CRAN.R-project.org/package=OpenImageR},
 }
 ```

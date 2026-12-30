@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OpenImageR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -58,7 +58,7 @@
 
 
 <dt id="arg-angle">angle<a class="anchor" aria-label="anchor" href="#arg-angle"></a></dt>
-<dd><p>specifies the number of degrees</p></dd>
+<dd><p>specifies the number of degrees (between 0 and 360). The image is rotated counter-clockwise</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
@@ -66,7 +66,7 @@
 
 
 <dt id="arg-mode">mode<a class="anchor" aria-label="anchor" href="#arg-mode"></a></dt>
-<dd><p>one of 'full', 'same' (same indicates that the ouput image will have the same dimensions with initial image)</p></dd>
+<dd><p>one of 'full', 'same' (same indicates that the ouput image will have the same dimensions with initial image, full that the output image is as big as necessary to include the whole rotated image)</p></dd>
 
 
 <dt id="arg-threads">threads<a class="anchor" aria-label="anchor" href="#arg-threads"></a></dt>
@@ -79,8 +79,8 @@
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>This function rotates an image by a user-specified angle. A positive angle turns the image counter-clockwise (as displayed with the first row at the top,
-for instance by imageShow()), the opposite direction of rotateFixed(): rotateImage(image, 90) gives the same result as rotateFixed(image, 270) for a square image.</p>
+    <p>This function rotates an image counter-clockwise around its centre by a user-specified angle. The output pixels outside of the rotated image are 0.</p>
+<p>The <code><a href="rotateFixed.html">rotateFixed</a></code> function rotates in the opposite direction (clockwise): for an angle of 90, 180 or 270 degrees <em>rotateImage(image, angle, mode = 'full')</em> is equal to <em>rotateFixed(image, 360 - angle)</em>.</p>
     </div>
 
     <div class="section level2">

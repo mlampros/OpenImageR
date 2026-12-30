@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OpenImageR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -76,7 +76,9 @@
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>This function utilizes a kernel to perform dilation or erosion. The first value of the vector indicates the number of rows of the kernel, whereas
-the second value indicates the number of columns.</p>
+the second value indicates the number of columns. The kernel is centred on the pixel. If the number of rows (or columns) of the kernel is even then
+the erosion uses one more row (or column) after the pixel than before it, and the dilation one more before the pixel than after it.
+Pixels outside of the image count as 0 for the dilation. For the erosion they count as 1 if the maximum of the image is at most 1, otherwise as 255.</p>
     </div>
 
     <div class="section level2">

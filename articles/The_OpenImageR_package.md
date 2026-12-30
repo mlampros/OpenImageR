@@ -320,11 +320,11 @@ imageShow(gcor)
 
 #### ZCAwhiten
 
-[**Whitening** (or
-sphering)](http://ufldl.stanford.edu/tutorial/unsupervised/PCAWhitening)
-is the preprocessing needed for some algorithms. If we are training on
-images, the raw input is redundant, since adjacent pixel values are
-highly correlated. The purpose of whitening is to reduce the correlation
+**Whitening** (or sphering)
+(`https://ufldl.stanford.edu/wiki/index.php/Whitening`) is the
+preprocessing needed for some algorithms. If we are training on images,
+the raw input is redundant, since adjacent pixel values are highly
+correlated. The purpose of whitening is to reduce the correlation
 between features and to return features with the same variance,
 
 ``` r
@@ -339,8 +339,8 @@ imageShow(res)
 
 #### dilationErosion
 
-[**Dilation** and
-**erosion**](https://www.mathworks.com/help/images/morphological-dilation-and-erosion.html)
+**Dilation** and **erosion**
+(`https://www.mathworks.com/help/images/morphological-dilation-and-erosion.html`)
 are the most basic morphological operations. Dilation adds pixels to the
 boundaries of objects in an image, while erosion removes pixels on
 object boundaries,
@@ -397,7 +397,7 @@ augm = Augmentation(im, flip_mode = 'horizontal', crop_width = 20:460, crop_heig
 ```
 
     ## 
-    ## time to complete : 0.02446651 secs
+    ## time to complete : 0.02945399 secs
 
 ``` r
 
@@ -555,21 +555,21 @@ res = HOG_apply(tmp_arr, cells = 2, orientations = 3)
 ```
 
     ## 
-    ## time to complete : 0.005757093 secs
+    ## time to complete : 0.006112576 secs
 
 ``` r
 
 res
 ```
 
-    ##            [,1]       [,2]       [,3]       [,4]       [,5]       [,6]
-    ## [1,] 0.03567210 0.04184320 0.04697102 0.04114384 0.04251350 0.04071912
-    ## [2,] 0.02516962 0.03987394 0.03332250 0.02758259 0.03319461 0.02110433
+    ##            [,1]      [,2]       [,3]       [,4]       [,5]       [,6]
+    ## [1,] 0.03601696 0.0426344 0.04708558 0.04143146 0.04275613 0.04092857
+    ## [2,] 0.02435175 0.0396042 0.03442861 0.02722675 0.03362211 0.02138251
     ##            [,7]       [,8]       [,9]      [,10]      [,11]      [,12]
-    ## [1,] 0.03388292 0.03949191 0.04160370 0.03473255 0.02948566 0.02148235
-    ## [2,] 0.01305696 0.01017814 0.01469827 0.01643285 0.01040454 0.01431658
+    ## [1,] 0.03362765 0.03878714 0.04142842 0.03425168 0.02940334 0.02155052
+    ## [2,] 0.01258170 0.01025574 0.01491267 0.01627510 0.01008716 0.01403051
 
-### [image hashing](https://www.hackerfactor.com/blog/?/archives/432-Looks-Like-It.html)
+### image hashing (`https://www.hackerfactor.com/blog/?/archives/432-Looks-Like-It.html`)
 
 The image hashing functions (*average_hash*, *dhash*, *phash*,
 *invariant_hash*, *hash_apply*) of the OpenImageR package are
@@ -619,7 +619,7 @@ aveg_hash = average_hash(image, hash_size = 8, MODE = 'hash', resize = "bilinear
 aveg_hash
 ```
 
-    ## [1] "ffffffde08000000"
+    ## [1] "ffffffff60000000"
 
 ``` r
 
@@ -627,8 +627,8 @@ aveg_bin = average_hash(image, hash_size = 8, MODE = 'binary', resize = "bilinea
 as.vector(aveg_bin)
 ```
 
-    ##  [1] 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0 1 1 1 1 0 1 1 0 0 0 1 0 0
-    ## [39] 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+    ##  [1] 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 0 0 0 0 0 1
+    ## [39] 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
 
   
 
@@ -658,7 +658,7 @@ ph_hash = phash(image2, hash_size = 8, highfreq_factor = 4, MODE = 'hash', resiz
 ph_hash
 ```
 
-    ## [1] "5b63ecacb1a258c9"
+    ## [1] "5b63ec8493e2d84d"
 
 ``` r
 
@@ -666,12 +666,12 @@ ph_bin = phash(image2, hash_size = 8, highfreq_factor = 4, MODE = 'binary', resi
 as.vector(ph_bin)
 ```
 
-    ##  [1] 1 1 0 1 1 0 1 0 1 1 0 0 0 1 1 0 0 0 1 1 0 1 1 1 0 0 1 1 0 1 0 1 1 0 0 0 1 1
-    ## [39] 0 1 0 1 0 0 0 1 0 1 0 0 0 1 1 0 1 0 1 0 0 1 0 0 1 1
+    ##  [1] 1 1 0 1 1 0 1 0 1 1 0 0 0 1 1 0 0 0 1 1 0 1 1 1 0 0 1 0 0 0 0 1 1 1 0 0 1 0
+    ## [39] 0 1 0 1 0 0 0 1 1 1 0 0 0 1 1 0 1 1 1 0 1 1 0 0 1 0
 
   
 
-###### [dhash](https://www.hackerfactor.com/blog/index.php?/archives/529-Kind-of-Like-That.html)
+###### dhash (`https://www.hackerfactor.com/blog/index.php?/archives/529-Kind-of-Like-That.html`)
 
 In comparison to average_hash and phash, the **dhash** algorithm takes
 into consideration the difference between adjacent pixels. In the same
@@ -679,7 +679,7 @@ way as with the average_hash, the resulting hash won’t change if the
 image is scaled or the aspect ratio changes. Increasing or decreasing
 the brightness or contrast, or even altering the colors won’t
 dramatically change the hash value. Even complex adjustments like gamma
-corrections and color profiles won’t impact the result,
+corrections and color profiles have only a small impact on the result,
 
 ``` r
 
@@ -700,7 +700,7 @@ dh_hash = dhash(image3a, hash_size = 8, MODE = 'hash', resize = "bilinear")
 dh_hash
 ```
 
-    ## [1] "57d49449a2d71d6a"
+    ## [1] "6391870115235926"
 
 ``` r
 
@@ -708,8 +708,8 @@ dh_bin = dhash(image3a, hash_size = 8, MODE = 'binary', resize = "bilinear")
 as.vector(dh_bin)
 ```
 
-    ##  [1] 1 1 1 0 1 0 1 0 0 0 1 0 1 0 1 1 0 0 1 0 1 0 0 1 1 0 0 1 0 0 1 0 0 1 0 0 0 1
-    ## [39] 0 1 1 1 1 0 1 0 1 1 1 0 1 1 1 0 0 0 0 1 0 1 0 1 1 0
+    ##  [1] 1 1 0 0 0 1 1 0 1 0 0 0 1 0 0 1 1 1 1 0 0 0 0 1 1 0 0 0 0 0 0 0 1 0 1 0 1 0
+    ## [39] 0 0 1 1 0 0 0 1 0 0 1 0 0 1 1 0 1 0 0 1 1 0 0 1 0 0
 
   
 
@@ -733,7 +733,7 @@ dh_hash_a = dhash(tmp_image3, hash_size = 8, MODE = 'hash', resize = "bilinear")
 dh_hash_a
 ```
 
-    ## [1] "57d49449a2d71d6a"
+    ## [1] "63918701152b5926"
 
 ``` r
 
@@ -741,8 +741,8 @@ dh_bin_a = dhash(tmp_image3, hash_size = 8, MODE = 'binary', resize = "bilinear"
 as.vector(dh_bin_a)
 ```
 
-    ##  [1] 1 1 1 0 1 0 1 0 0 0 1 0 1 0 1 1 0 0 1 0 1 0 0 1 1 0 0 1 0 0 1 0 0 1 0 0 0 1
-    ## [39] 0 1 1 1 1 0 1 0 1 1 1 0 1 1 1 0 0 0 0 1 0 1 0 1 1 0
+    ##  [1] 1 1 0 0 0 1 1 0 1 0 0 0 1 0 0 1 1 1 1 0 0 0 0 1 1 0 0 0 0 0 0 0 1 0 1 0 1 0
+    ## [39] 0 0 1 1 0 1 0 1 0 0 1 0 0 1 1 0 1 0 0 1 1 0 0 1 0 0
 
   
 
@@ -759,8 +759,8 @@ single similarity value is returned meaning no random transformations of
 the second image are performed.  
   
 
-Although, in the previous example the gamma correction doesn’t influence
-the dhash of the *view3.jpg*, a *horizontal flip* of the image would
+Although, in the previous example the gamma correction changes the dhash
+of the *view3.jpg* only slightly, a *horizontal flip* of the image would
 change both the hash value and the binary features considerably,
 
 ``` r
@@ -780,7 +780,7 @@ dh_hash_b = dhash(image3b, hash_size = 8, MODE = 'hash', resize = "bilinear")
 dh_hash_b
 ```
 
-    ## [1] "0a2a6b365d9a23d4"
+    ## [1] "39761e7f573b659b"
 
 ``` r
 
@@ -788,8 +788,8 @@ dh_bin_b = dhash(image3b, hash_size = 8, MODE = 'binary', resize = "bilinear")
 as.vector(dh_bin_b)
 ```
 
-    ##  [1] 0 1 0 1 0 0 0 0 0 1 0 1 0 1 0 0 1 1 0 1 0 1 1 0 0 1 1 0 1 1 0 0 1 0 1 1 1 0
-    ## [39] 1 0 0 1 0 1 1 0 0 1 1 1 0 0 0 1 0 0 0 0 1 0 1 0 1 1
+    ##  [1] 1 0 0 1 1 1 0 0 0 1 1 0 1 1 1 0 0 1 1 1 1 0 0 0 1 1 1 1 1 1 1 0 1 1 1 0 1 0
+    ## [39] 1 0 1 1 0 1 1 1 0 0 1 0 1 0 0 1 1 0 1 1 0 1 1 0 0 1
 
   
 
@@ -805,8 +805,8 @@ inv_hash = invariant_hash(image3a, image3b, mode = 'binary', flip = T, rotate = 
 inv_hash
 ```
 
-    ##   min    max
-    ## 1   0 0.5625
+    ##   min max
+    ## 1   0 0.5
 
 ``` r
 
@@ -843,7 +843,7 @@ hapl_hash = hash_apply(path, hash_size = 6, method = "dhash", mode = "hash", thr
 ```
 
     ## 
-    ## time to complete : 0.004434824 secs
+    ## time to complete : 0.004786015 secs
 
 ``` r
 
@@ -856,9 +856,9 @@ hapl_hash                # returns both the names of the images and the hash val
     ## [15] "9_3.png"
     ## 
     ## $hash
-    ##  [1] "00084238" "00084238" "00084238" "00ca9230" "00ca9230" "00ca9230"
-    ##  [7] "20886134" "20886134" "20886134" "00c46310" "00c46310" "00c46310"
-    ## [13] "4090d751" "4090d751" "4090d751"
+    ##  [1] "000a611600" "000a611600" "000a611600" "0041531000" "0041531000"
+    ##  [6] "0041531000" "80c6601800" "80c6601800" "80c6601800" "0045611403"
+    ## [11] "0045611403" "0045611403" "0046511802" "0046511802" "0046511802"
 
 ``` r
 
@@ -866,7 +866,7 @@ hapl_bin = hash_apply(path, hash_size = 6, method = "dhash", mode = "binary", th
 ```
 
     ## 
-    ## time to complete : 0.009597778 secs
+    ## time to complete : 0.004222393 secs
 
 ``` r
 
@@ -890,25 +890,25 @@ head(hapl_bin$hash)        # binary features
 ```
 
     ##      [,1] [,2] [,3] [,4] [,5] [,6] [,7] [,8] [,9] [,10] [,11] [,12] [,13] [,14]
-    ## [1,]    0    0    0    0    0    0    0    0    0     0     0     1     0     0
-    ## [2,]    0    0    0    0    0    0    0    0    0     0     0     1     0     0
-    ## [3,]    0    0    0    0    0    0    0    0    0     0     0     1     0     0
-    ## [4,]    0    0    0    0    0    0    0    0    0     1     0     1     0     0
-    ## [5,]    0    0    0    0    0    0    0    0    0     1     0     1     0     0
-    ## [6,]    0    0    0    0    0    0    0    0    0     1     0     1     0     0
+    ## [1,]    0    0    0    0    0    0    0    0    0     1     0     1     0     0
+    ## [2,]    0    0    0    0    0    0    0    0    0     1     0     1     0     0
+    ## [3,]    0    0    0    0    0    0    0    0    0     1     0     1     0     0
+    ## [4,]    0    0    0    0    0    0    0    0    1     0     0     0     0     0
+    ## [5,]    0    0    0    0    0    0    0    0    1     0     0     0     0     0
+    ## [6,]    0    0    0    0    0    0    0    0    1     0     0     0     0     0
     ##      [,15] [,16] [,17] [,18] [,19] [,20] [,21] [,22] [,23] [,24] [,25] [,26]
-    ## [1,]     0     0     0     1     0     0     0     0     1     0     0     0
-    ## [2,]     0     0     0     1     0     0     0     0     1     0     0     0
-    ## [3,]     0     0     0     1     0     0     0     0     1     0     0     0
-    ## [4,]     1     1     0     1     0     0     1     0     0     1     0     0
-    ## [5,]     1     1     0     1     0     0     1     0     0     1     0     0
-    ## [6,]     1     1     0     1     0     0     1     0     0     1     0     0
+    ## [1,]     0     0     1     0     0     0     0     1     1     0     0     1
+    ## [2,]     0     0     1     0     0     0     0     1     1     0     0     1
+    ## [3,]     0     0     1     0     0     0     0     1     1     0     0     1
+    ## [4,]     1     0     1     1     0     0     1     0     1     0     0     0
+    ## [5,]     1     0     1     1     0     0     1     0     1     0     0     0
+    ## [6,]     1     0     1     1     0     0     1     0     1     0     0     0
     ##      [,27] [,28] [,29] [,30] [,31] [,32] [,33] [,34] [,35] [,36]
-    ## [1,]     0     1     1     1     0     0     0     0     0     0
-    ## [2,]     0     1     1     1     0     0     0     0     0     0
-    ## [3,]     0     1     1     1     0     0     0     0     0     0
-    ## [4,]     0     0     1     1     0     0     0     0     1     0
-    ## [5,]     0     0     1     1     0     0     0     0     1     0
-    ## [6,]     0     0     1     1     0     0     0     0     1     0
+    ## [1,]     1     0     1     0     0     0     0     0     0     0
+    ## [2,]     1     0     1     0     0     0     0     0     0     0
+    ## [3,]     1     0     1     0     0     0     0     0     0     0
+    ## [4,]     0     0     1     0     0     0     0     0     0     0
+    ## [5,]     0     0     1     0     0     0     0     0     0     0
+    ## [6,]     0     0     1     0     0     0     0     0     0     0
 
   

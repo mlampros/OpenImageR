@@ -42,7 +42,9 @@ phash(
 
 ## Value
 
-either a hash-string or a binary vector
+either a hash-string or a binary vector. The hash-string has two
+hexadecimal characters for every 8 bits of the binary vector (the
+missing bits of the last group are 0)
 
 ## Details
 

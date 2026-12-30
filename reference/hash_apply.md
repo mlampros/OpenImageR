@@ -28,11 +28,13 @@ hash_apply(
 
 - rows:
 
-  a number specifying the number of rows of the matrix
+  a number specifying the number of rows of each image (if the object is
+  a matrix or a data frame then rows times columns must be equal to its
+  number of columns)
 
 - columns:
 
-  a number specifying the number of columns of the matrix
+  a number specifying the number of columns of each image
 
 - hash_size:
 
@@ -79,6 +81,10 @@ mode = 'binary') or a character vector (if mode = 'hex_hash').
 This function calculates the binary hash or the hexadecimal hash for
 various types of objects.
 
+A folder can include gray, RGB and RGBA images (the transparency is
+ignored) of type .png, .jpeg, .jpg, .tiff or .tif, in upper or lower
+case. All images of the folder must have the same size.
+
 ## Examples
 
 ``` r
@@ -87,6 +93,6 @@ path = paste0(system.file("tmp_images", "same_type", package = "OpenImageR"), '/
 
 res_phash = hash_apply(path, method = 'phash', mode = 'binary')
 #> 
-#> time to complete : 0.0008392334 secs 
+#> time to complete : 0.00116396 secs 
 #> 
 ```

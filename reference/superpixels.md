@@ -23,8 +23,9 @@ superpixels(
 - input_image:
 
   either a 2-dimensional or a 3-dimensional input image where the third
-  dimension is equal to 3 (the range of the pixel values should be
-  preferably in the range 0 to 255)
+  dimension is equal to 3 (the pixel values should be in the range 0 to
+  255, or in the range 0 to 1 in which case they are multiplied by 255.
+  Missing, infinite or other values give an error)
 
 - method:
 
@@ -33,7 +34,10 @@ superpixels(
 
 - superpixel:
 
-  a numeric value specifying the number of superpixels to use
+  a numeric value specifying the number of superpixels to use (at least
+  1). It is a target, the resulting number of superpixels can be smaller
+  or bigger. A value bigger than the number of pixels is reduced to the
+  number of pixels
 
 - compactness:
 
@@ -50,7 +54,8 @@ superpixels(
 - return_lab_data:
 
   a boolean. If TRUE then the Lab data will be returned ( the Lab-colour
-  format )
+  format ). For a 2-dimensional image this is a matrix with the
+  lightness (L)
 
 - return_labels:
 

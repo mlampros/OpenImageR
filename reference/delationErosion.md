@@ -44,7 +44,8 @@ a matrix or 3-dimensional array where the third dimension is equal to 3
 
 This function utilizes a kernel to perform delation or erosion. The
 first value of the vector indicates the number of rows of the kernel,
-whereas the second value indicates the number of columns.
+whereas the second value indicates the number of columns. The kernel is
+centred on the pixel, see the details of the `dilationErosion` function.
 
 ## Examples
 

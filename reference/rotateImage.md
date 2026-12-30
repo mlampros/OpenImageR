@@ -17,7 +17,8 @@ rotateImage(image, angle, method = "nearest", mode = "same", threads = 1)
 
 - angle:
 
-  specifies the number of degrees
+  specifies the number of degrees (between 0 and 360). The image is
+  rotated counter-clockwise
 
 - method:
 
@@ -27,7 +28,8 @@ rotateImage(image, angle, method = "nearest", mode = "same", threads = 1)
 - mode:
 
   one of 'full', 'same' (same indicates that the ouput image will have
-  the same dimensions with initial image)
+  the same dimensions with initial image, full that the output image is
+  as big as necessary to include the whole rotated image)
 
 - threads:
 
@@ -39,11 +41,15 @@ depending on the input, either a matrix or an array
 
 ## Details
 
-This function rotates an image by a user-specified angle. A positive
-angle turns the image counter-clockwise (as displayed with the first row
-at the top, for instance by imageShow()), the opposite direction of
-rotateFixed(): rotateImage(image, 90) gives the same result as
-rotateFixed(image, 270) for a square image.
+This function rotates an image counter-clockwise around its centre by a
+user-specified angle. The output pixels outside of the rotated image are
+0.
+
+The
+[`rotateFixed`](https://mlampros.github.io/OpenImageR/reference/rotateFixed.md)
+function rotates in the opposite direction (clockwise): for an angle of
+90, 180 or 270 degrees *rotateImage(image, angle, mode = 'full')* is
+equal to *rotateFixed(image, 360 - angle)*.
 
 ## Examples
 

@@ -24,7 +24,8 @@ norm_matrix_range(data, min_value = -1, max_value = 1)
 
 ## Value
 
-a matrix
+a matrix. If all values of the input *data* are equal then all values of
+the output are equal to *min_value*
 
 ## Examples
 

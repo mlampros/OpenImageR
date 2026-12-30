@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OpenImageR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -58,7 +58,7 @@
 
 
 <dt id="arg-angle">angle<a class="anchor" aria-label="anchor" href="#arg-angle"></a></dt>
-<dd><p>one of 90, 180 and 270 degrees</p></dd>
+<dd><p>one of 90, 180 and 270 degrees. The image is rotated clockwise</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -67,9 +67,8 @@
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>This function is faster than the rotateImage function as it rotates an image for specific angles (90, 180 or 270 degrees).
-It turns the image clockwise (as displayed with the first row at the top, for instance by imageShow()), the opposite direction of rotateImage():
-rotateFixed(image, 90) gives the same result as rotateImage(image, 270, mode = 'same') for a square image.</p>
+    <p>This function is faster than the rotateImage function as it rotates an image for specific angles (90, 180 or 270 degrees).</p>
+<p>It rotates clockwise, whereas the <code><a href="rotateImage.html">rotateImage</a></code> function rotates counter-clockwise.</p>
     </div>
 
     <div class="section level2">

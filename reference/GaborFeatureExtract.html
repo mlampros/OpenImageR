@@ -9,7 +9,7 @@ Gabor Feature Extraction"></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">OpenImageR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -55,6 +55,8 @@ Gabor Feature Extraction"></head><body>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>In case of an RGB image (3-dimensional where the third dimension is equal to 3) one can use the <em>rgb_2gray()</em> to convert the image to a 2-dimensional one</p>
+<p>The <em>energy_aptitude</em> of the <em>gabor_feature_extraction</em> and <em>gabor_feature_engine</em> functions has first the local energy and then the amplitude of all filters (2 * scales * orientations columns).
+The <em>magnitude</em> has for each scale the (downsampled) rows times the (downsampled) columns of the image.</p>
 <p>I added the option <em>downsample_gabor</em> to the original matlab code based on the following question on stackoverflow : <em>https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filters</em></p>
     </div>
     <div class="section level2">
@@ -225,7 +227,7 @@ Gabor Feature Extraction"></head><body>
 
 
 <dt><code>downsample_gabor</code></dt>
-<dd><p>either TRUE or FALSE. If TRUE then downsampling of data will take place. The <em>downsample_rows</em> and <em>downsample_cols</em> should be adjusted accordingly. Downsampling does not affect the output plots but the output <em>gabor_features</em>     ( gabor_feature_extraction function )</p></dd>
+<dd><p>either TRUE or FALSE. If TRUE then downsampling of data will take place. The <em>downsample_rows</em> and <em>downsample_cols</em> should be adjusted accordingly. Downsampling does not affect the output plots but the output <em>gabor_features</em>, which are then computed from every <em>downsample_rows</em>-th row and every <em>downsample_cols</em>-th column of the filtered images (starting from the first one)     ( gabor_feature_extraction, gabor_feature_engine functions )</p></dd>
 
 
 <dt><code>plot_data</code></dt>
@@ -233,11 +235,11 @@ Gabor Feature Extraction"></head><body>
 
 
 <dt><code>downsample_rows</code></dt>
-<dd><p>either NULL or a numeric value specifying the factor of downsampling along rows    ( gabor_feature_extraction function )</p></dd>
+<dd><p>either NULL or a numeric value (at least 1) specifying the factor of downsampling along rows    ( gabor_feature_extraction, gabor_feature_engine functions )</p></dd>
 
 
 <dt><code>downsample_cols</code></dt>
-<dd><p>either NULL or a numeric value specifying the factor of downsampling along columns    ( gabor_feature_extraction function )</p></dd>
+<dd><p>either NULL or a numeric value (at least 1) specifying the factor of downsampling along columns    ( gabor_feature_extraction, gabor_feature_engine functions )</p></dd>
 
 
 <dt><code>normalize_features</code></dt>
@@ -284,15 +286,15 @@ Gabor Feature Extraction"></head><body>
 <div class="section">
 <h4 id="arguments-2">Arguments<a class="anchor" aria-label="anchor" href="#arguments-2"></a></h4>
 <p></p><div class="arguments"><dl><dt><code>img_data</code></dt>
-<dd><p>a numeric matrix specifying the input data (gabor_feature_engine function)</p></dd>
+<dd><p>a numeric matrix or data frame specifying the input data, where each row is an image (gabor_feature_engine function)</p></dd>
 
 
 <dt><code>img_nrow</code></dt>
-<dd><p>an integer specifying the number of rows of the input matrix (gabor_feature_engine function)</p></dd>
+<dd><p>an integer specifying the number of rows of each image (gabor_feature_engine function)</p></dd>
 
 
 <dt><code>img_ncol</code></dt>
-<dd><p>an integer specifying the number of columns of the input matrix (gabor_feature_engine function)</p></dd>
+<dd><p>an integer specifying the number of columns of each image. The <em>img_nrow</em> times <em>img_ncol</em> must be equal to the number of columns of <em>img_data</em> (gabor_feature_engine function)</p></dd>
 
 
 <dt><code>scales</code></dt>
@@ -312,15 +314,15 @@ Gabor Feature Extraction"></head><body>
 
 
 <dt><code>downsample_gabor</code></dt>
-<dd><p>either TRUE or FALSE. If TRUE then downsampling of data will take place. The <em>downsample_rows</em> and <em>downsample_cols</em> should be adjusted accordingly. Downsampling does not affect the output plots but the output <em>gabor_features</em>     ( gabor_feature_extraction function )</p></dd>
+<dd><p>either TRUE or FALSE. If TRUE then downsampling of data will take place. The <em>downsample_rows</em> and <em>downsample_cols</em> should be adjusted accordingly. Downsampling does not affect the output plots but the output <em>gabor_features</em>, which are then computed from every <em>downsample_rows</em>-th row and every <em>downsample_cols</em>-th column of the filtered images (starting from the first one)     ( gabor_feature_extraction, gabor_feature_engine functions )</p></dd>
 
 
 <dt><code>downsample_rows</code></dt>
-<dd><p>either NULL or a numeric value specifying the factor of downsampling along rows    ( gabor_feature_extraction function )</p></dd>
+<dd><p>either NULL or a numeric value (at least 1) specifying the factor of downsampling along rows    ( gabor_feature_extraction, gabor_feature_engine functions )</p></dd>
 
 
 <dt><code>downsample_cols</code></dt>
-<dd><p>either NULL or a numeric value specifying the factor of downsampling along columns    ( gabor_feature_extraction function )</p></dd>
+<dd><p>either NULL or a numeric value (at least 1) specifying the factor of downsampling along columns    ( gabor_feature_extraction, gabor_feature_engine functions )</p></dd>
 
 
 <dt><code>normalize_features</code></dt>
@@ -430,7 +432,6 @@ Gabor Feature Extraction"></head><body>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/mlampros/OpenImageR" class="external-link">OpenImageR</a></span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="co"># \donttest{</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">init_gb</span> <span class="op">=</span> <span class="va">GaborFeatureExtract</span><span class="op">$</span><span class="fu">new</span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
@@ -508,9 +509,8 @@ Gabor Feature Extraction"></head><body>
 <span class="r-in"><span><span class="va">list_images</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">im</span>, <span class="va">im</span>, <span class="va">im</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">plt_multi</span> <span class="op">=</span> <span class="va">init_gb</span><span class="op">$</span><span class="fu">plot_multi_images</span><span class="op">(</span><span class="va">list_images</span>, par_ROWS <span class="op">=</span> <span class="fl">2</span>, par_COLS <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></span>
-<span class="r-plt img"><img src="GaborFeatureExtract-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># }</span></span></span>
+<span class="r-plt img"><img src="GaborFeatureExtract-2.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

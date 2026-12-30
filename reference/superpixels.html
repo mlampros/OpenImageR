@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OpenImageR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -64,7 +64,7 @@
 
 
 <dl><dt id="arg-input-image">input_image<a class="anchor" aria-label="anchor" href="#arg-input-image"></a></dt>
-<dd><p>either a 2-dimensional or a 3-dimensional input image where the third dimension is equal to 3 (the range of the pixel values should be preferably in the range 0 to 255)</p></dd>
+<dd><p>either a 2-dimensional or a 3-dimensional input image where the third dimension is equal to 3 (the pixel values should be in the range 0 to 255, or in the range 0 to 1 in which case they are multiplied by 255. Missing, infinite or other values give an error)</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
@@ -72,7 +72,7 @@
 
 
 <dt id="arg-superpixel">superpixel<a class="anchor" aria-label="anchor" href="#arg-superpixel"></a></dt>
-<dd><p>a numeric value specifying the number of superpixels to use</p></dd>
+<dd><p>a numeric value specifying the number of superpixels to use (at least 1). It is a target, the resulting number of superpixels can be smaller or bigger. A value bigger than the number of pixels is reduced to the number of pixels</p></dd>
 
 
 <dt id="arg-compactness">compactness<a class="anchor" aria-label="anchor" href="#arg-compactness"></a></dt>
@@ -84,7 +84,7 @@
 
 
 <dt id="arg-return-lab-data">return_lab_data<a class="anchor" aria-label="anchor" href="#arg-return-lab-data"></a></dt>
-<dd><p>a boolean. If TRUE then the Lab data will be returned ( the Lab-colour format )</p></dd>
+<dd><p>a boolean. If TRUE then the Lab data will be returned ( the Lab-colour format ). For a 2-dimensional image this is a matrix with the lightness (L)</p></dd>
 
 
 <dt id="arg-return-labels">return_labels<a class="anchor" aria-label="anchor" href="#arg-return-labels"></a></dt>

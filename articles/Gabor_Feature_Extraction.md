@@ -45,8 +45,8 @@ couldn’t find anything related to Gabor Feature Extraction (as of August
 many resources on the web if someone intends to deepen his / her
 knowledge on the subject and I’ll add some of these that I found useful
 at the end of the Vignette (References). I’ll explain the methods of the
-*GaborFeatureExtract* R6 class using an image found on a [Stackoverflow
-question](https://stackoverflow.com/questions/20608458/gabor-feature-extraction/20610474#20610474).
+*GaborFeatureExtract* R6 class using an image found on a Stackoverflow
+question (`https://stackoverflow.com/a/20610474/8302386`).
 
   
 
@@ -304,8 +304,19 @@ dat = init_gb$gabor_feature_engine(img_data = x, img_nrow = 28, img_ncol = 28,
                                     
                                     verbose = TRUE)
 
-Time to complete : 4.111672 mins 
+Time to complete : 4.111672 mins
 ```
+
+  
+
+**Note**: I computed the time, the output and the accuracies of this
+example with a version of the package before 1.3.1. In these versions
+the first 32 columns (scales x orientations) of *energy_aptitude* were
+the *mean-aptitude* and the other 32 columns were 0. Beginning from
+version 1.3.1 the first 32 columns are the *local-energy* and the last
+32 columns the *mean-aptitude*, therefore the values of
+*energy_aptitude* are different and the accuracies that use the *gabor*
+features can differ.
 
   
 
@@ -475,8 +486,8 @@ mean(acc_fit_gab_hog)
 *References :*
 
 - <https://github.com/mhaghighat/gabor>
-- [Gabor feature extraction Stackoverflow
-  question](https://stackoverflow.com/questions/20608458/gabor-feature-extraction)
+- Gabor feature extraction Stackoverflow question
+  (`https://stackoverflow.com/questions/20608458/gabor-feature-extraction`)
 - **Features Extraction using a Gabor Filter Family**
   `(http://www.paper.edu.cn/scholar/showpdf/NUz2MN4IMTD0kxeQh)`
 - [Gabor Feature Based Unsupervised Change Detection of Multitemporal

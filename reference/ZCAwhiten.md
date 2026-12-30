@@ -18,8 +18,8 @@ ZCAwhiten(image, k, epsilon)
 - k:
 
   an integer specifying the number of components to keep when svd is
-  performed (reduced dimension representation of the data), between 1
-  and the number of rows of the image
+  performed (reduced dimension representation of the data). It can be at
+  most equal to the number of rows of the image
 
 - epsilon:
 
@@ -38,7 +38,7 @@ become less correlated and all features have the same variance.
 
 ## References
 
-http://ufldl.stanford.edu/tutorial/unsupervised/PCAWhitening/
+http://ufldl.stanford.edu/wiki/index.php/Whitening
 
 ## Examples
 

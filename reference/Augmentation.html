@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OpenImageR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,11 +79,11 @@
 
 
 <dt id="arg-crop-width">crop_width<a class="anchor" aria-label="anchor" href="#arg-crop-width"></a></dt>
-<dd><p>an integer specifying the new width of the image, after the image is cropped. Corresponds to the image-rows.</p></dd>
+<dd><p>a sequence with the image-rows to keep when the image is cropped, for instance 1:50 for the first 50 rows (as in the <code><a href="cropImage.html">cropImage</a></code> function with type = 'user_defined')</p></dd>
 
 
 <dt id="arg-crop-height">crop_height<a class="anchor" aria-label="anchor" href="#arg-crop-height"></a></dt>
-<dd><p>an integer specifying the new height of the image, after the image is cropped. Corresponds to the image-columns.</p></dd>
+<dd><p>a sequence with the image-columns to keep when the image is cropped, for instance 1:50 for the first 50 columns</p></dd>
 
 
 <dt id="arg-resiz-width">resiz_width<a class="anchor" aria-label="anchor" href="#arg-resiz-width"></a></dt>
@@ -115,7 +115,7 @@
 
 
 <dt id="arg-zca-comps">zca_comps<a class="anchor" aria-label="anchor" href="#arg-zca-comps"></a></dt>
-<dd><p>an integer specifying the number of components to keep by zca whitening, when svd is performed</p></dd>
+<dd><p>an integer specifying the number of components to keep by zca whitening, when svd is performed. It can be at most equal to the number of image-rows after the image is cropped and resized</p></dd>
 
 
 <dt id="arg-zca-epsilon">zca_epsilon<a class="anchor" aria-label="anchor" href="#arg-zca-epsilon"></a></dt>
@@ -123,7 +123,7 @@
 
 
 <dt id="arg-image-thresh">image_thresh<a class="anchor" aria-label="anchor" href="#arg-image-thresh"></a></dt>
-<dd><p>the threshold parameter, by image thresholding, should be between 0 and 1 if the data is normalized or between 0-255 otherwise</p></dd>
+<dd><p>the threshold parameter, by image thresholding, should be between 0 and 1 if the data is normalized or between 0-255 otherwise. Pixel values above the threshold become 1 and all others 0 (as in the <code><a href="image_thresholding.html">image_thresholding</a></code> function)</p></dd>
 
 
 <dt id="arg-padded-value">padded_value<a class="anchor" aria-label="anchor" href="#arg-padded-value"></a></dt>

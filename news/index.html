@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OpenImageR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.4.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -40,78 +40,36 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.4.0" id="openimager-140">OpenImageR 1.4.0<a class="anchor" aria-label="anchor" href="#openimager-140"></a></h2>
-<ul><li>
-<strong>Breaking changes</strong>: These functions now return different values for inputs that worked before, because the old values were wrong:
-<ul><li>
-<em>gabor_feature_engine()</em> of <em>GaborFeatureExtract</em>: the first half of the columns of <em>energy_aptitude</em> now holds the local energy and the second half the mean amplitude, as in <em>gabor_feature_extraction()</em>. Before, the first half held the mean amplitude and the second half was all zeros. Recompute saved gabor feature matrices.</li>
-<li>
-<em>resizeImage(method = ‘nearest’)</em>: rows and columns are now sampled evenly, floor(i / scale), and the last row and column are kept (10 -&gt; 5 picks rows 1 3 5 7 9, before 1 2 4 6 7), and a resize to the same size keeps every pixel (a [0,1] image is still multiplied by 255 unless <em>normalize_pixels = TRUE</em>). <em>Augmentation()</em> resizes only when asked to, so without arguments it returns the input. <em>average_hash()</em>, <em>phash()</em>, <em>dhash()</em>, <em>invariant_hash()</em> and <em>hash_apply()</em> with <em>resize = ‘nearest’</em> change as well. Redo resized outputs and recompute stored hash values.</li>
-<li>
-<em>rotateImage()</em>: pixel centres are now rotated, so ‘nearest’ in mode ‘same’ is exact at 0, 90, 180, 270 and 360 degrees (0 cells differ on 8 x 8, 20 x 20 and 21 x 21 images; 20 x 20 at 180 degrees: 123 cells before), and in mode ‘full’ it keeps every pixel of a square image at 90, 180 and 270 degrees (8 x 8, 13 x 13, 20 x 20). ‘nearest’ reads the first row and column, and ‘bilinear’ reads the last row and column. ‘bilinear’ no longer leaves black pixels at these angles (100 x 100 image of ones: 0 cells equal to 0 at 90, 180, 270 and 360 degrees, before 199 at each angle). With the corrected bilinear weights (below), ‘bilinear’ in mode ‘same’ is exact at these angles too (in mode ‘full’ an odd canvas difference puts pixel centres on half positions: 8 x 8 at 90 degrees differs from ‘nearest’ by up to 4.5). Rotations in <em>Augmentation()</em> and <em>invariant_hash()</em> change as well. Redo rotated outputs and recompute stored <em>invariant_hash()</em> values.</li>
-<li>
-<em>RGB_to_HSV()</em>: black pixels now have hue 0 and saturation 0 (before, hue 1.570796 and saturation NaN). Redo saved HSV data of images with black pixels.</li>
-<li>
-<em>rotateImage(method = ‘bilinear’)</em>: the interpolation now reads all four neighbours (the one below right was never read) and uses real bilinear weights, so a whole position gives the pixel itself and right angles no longer shift the image (centred disk at 0 degrees: shift -0.25, -0.25 px before, 0 now; 20 x 20 ramp at 0 degrees: up to 5.25 from the input before, 0 now). Every ‘bilinear’ rotation changes (runif 20 x 20 at 30 degrees, mode ‘full’: sum 197.73597 at version 1.3.0, 196.0985 now), and so do the rotations of <em>invariant_hash()</em> and of <em>Augmentation(rotate_method = ‘bilinear’)</em>. Redo rotated outputs and recompute stored <em>invariant_hash()</em> values.</li>
-<li>
-<em>Augmentation()</em>: the rotation now uses <em>rotate_method</em>; before, it used <em>resiz_method</em> and ignored <em>rotate_method</em>. Results change when the two differ. Redo augmented data made with different methods.</li>
-<li>
-<em>Augmentation(image_thresh = )</em>: values above the threshold now become 1 and the others 0, as in <em>image_thresholding()</em>; before, the output was inverted. Redo thresholded augmented data.</li>
-<li>
-<em>RGB_to_Lab()</em>: an image with all values in [0, 1] (for instance the output of <em>readImage()</em>) is now multiplied by 255 before the conversion; before, its values were truncated to integers and L was 0 almost everywhere (1.png: 2 distinct L values before, 1013 now). 0-255 inputs with a value above 1 give the same results as before (they are still truncated to integers); a 0-255 image whose values are only 0 and 1 is now treated as a [0, 1] image (a pixel of value 1: L 0.274176 at version 1.3.0, 100 now). NA values no longer decide the range and stay NA (2 x 1 image with one NA: L 0 -125219318 at version 1.3.0, 32.80615 NA now). Redo Lab data of [0, 1] images.</li>
-<li>
-<em>edge_detection()</em>, <em>NormalizeObject()</em>, <em>norm_matrix_range()</em>: a flat (constant) input now normalises to 0 (<em>norm_matrix_range()</em>: to <em>min_value</em>) instead of NaN, so the edges of a flat image are 0 (no edges). Inputs with a range do not change, and an input with an NA still returns NA. Redo saved edge maps or normalised data of flat images, and drop any NaN handling written for them.</li>
-<li>
-<em>edge_detection(method = ‘LoG’)</em>: the Gaussian kernel now uses the given <em>range_gauss</em>; before, it always used 2. Results change only for a non-default <em>range_gauss</em>; redo LoG edge maps computed with one.</li>
-<li>
-<em>rotateImage(mode = ‘full’)</em>: for a non-square image both sides of the output are now floor(sqrt(rows^2 + cols^2)), so the rotated image is no longer clipped (5 x 8 at 90 degrees: 7 x 11 keeping 35 of 40 values before, 9 x 9 keeping 40 now). The output dimensions of non-square images change; square images keep their size. Redo code that relies on these dimensions.</li>
-</ul></li>
-<li>
-<strong>Bug fixes</strong>
-<ul><li>
-<em>superpixels()</em>: a side of the image shorter than, or between 1.5 and 2 times, the step size left pixels outside every seed window, which crashed the R session with ‘slic’ and ‘slico’. These inputs now return labels. Results of inputs that worked do not change: in 2304 random and fixed cases, the 888 that gave a result at version 1.3.0 have the same labels and slic data, and the 1015 that crashed do not crash now.</li>
-<li>
-<em>superpixels()</em>: a ‘superpixel’ value that is not a single number between 1 and the integer maximum now gives a clear R error.</li>
-<li>
-<em>superpixels(method = “slico”)</em>: the errors about the ‘K’ parameter and ‘clustersize[k]’ are gone and these inputs now return labels; the number of superpixels can differ from the one asked (runif images, seeds 1 to 3: 523 x 645: 11 labels for 10, 202 for 200; 10 x 1200: 30 to 33 for 10; 1 x 1200 and 2 x 1200: 1 for 10; 30 x 40: 541 to 554 for 1000, 247 to 272 for 2000). Results of inputs that worked do not change (same 2304 cases).</li>
-<li>
-<em>superpixels(method = “slic”)</em>: a ‘compactness’ of NA, NaN, Inf or 1e308 no longer crashes the R session; these values now return labels (30 x 40 image, superpixel = 20: 15 labels). In 450 cases with other values, labels and slic data did not change.</li>
-<li>
-<em>ZCAwhiten()</em>: <em>k</em> is now checked against the number of rows of the image (the covariance is rows x rows): a wide image with <em>k</em> above its rows gets a clear R error instead of an Armadillo index error, and a tall image accepts <em>k</em> up to its rows. Results of inputs that worked do not change.</li>
-<li>
-<em>superpixels()</em>: an invalid <em>method</em> (or any error after the pixel buffers were allocated) no longer leaks memory (40 calls on a 600 x 600 image grew the process by 107.2 MB before). Results do not change.</li>
-<li>
-<em>imageShow()</em> with a file path no longer creates or overwrites <em>file_path</em> in the global environment; the shiny app gets the path through a shiny option.</li>
-<li>
-<em>plot_gabor()</em> and <em>plot_multi_images()</em> of <em>GaborFeatureExtract</em> restore the graphical parameters (<em>par()</em>) they change.</li>
-<li>
-<em>hash_apply()</em>: an error inside its parallel loops (for instance a ‘bilinear’ resize of images with 1 column) is now an R error raised before the parallel loop starts; before, it ended the R session (5000 images of 3 x 1 with 8 threads, 40 calls per process: 3 of 3 processes ended abnormally before, 0 of 5 now; one machine). Results do not change.</li>
-<li>
-<em>rotateImage()</em> and <em>rotateFixed()</em>: their help pages now say that they turn in opposite directions (<em>rotateImage()</em> counter-clockwise, <em>rotateFixed()</em> clockwise, as displayed with the first row at the top). Neither function changed.</li>
-<li>
-<em>hash_apply()</em> with <em>threads</em> above 1 no longer ends the R session when a resize warns (for instance 49 x 49 images with <em>hash_size = 8</em>): the warning came from the parallel worker threads (3000 images, 2 threads: 3 of 3 processes crashed before, 0 of 3 now; one machine). Results do not change; with <em>threads</em> above 1 only the first image still warns.</li>
-<li>
-<em>Augmentation()</em> no longer writes its result into the input matrix (after <em>Augmentation(y, image_thresh = 0.5)</em> the matrix <em>y</em> held the thresholded values). The returned value does not change; arrays and lists were not affected.</li>
-<li>
-<em>HOG_apply()</em> and <em>HOG()</em> of images with an NA, NaN or infinite pixel now give the R error “HOG: the image has NA, NaN or infinite values” instead of ending the R session (<em>HOG_apply()</em>, also with 1 thread) or reporting “Mat::operator(): index out of bounds” (<em>HOG()</em>). Results for finite images do not change.</li>
-</ul></li>
-<li>
-<strong>Performance</strong>
-<ul><li>
-<em>padding()</em>: 1024 x 1024 to 2048 x 2048 went from 11.6 - 24.1 s to 0.07 - 0.09 s (3 runs on one machine). Results do not change.</li>
-<li>
-<em>resizeImage(method = ‘bilinear’)</em>: gray 1024 to 2048 went from 6.0 s to 0.2 s, RGB from 16.4 s to 0.87 s, and the peak memory of the measuring script from 1087 MB to 416 MB (one machine). Results do not change: 1237 cases compared with version 1.3.0 gave the same 943 results and the same 294 errors. A single row reduced to half its columns or less keeps working (1 x 6 to 1 x 3); a single column, any other single row and a 0-row image stay errors, most with a clearer message.</li>
-<li>
-<em>hash_apply(mode = ‘hash’)</em> now runs in parallel (the whole loop was in a critical section): 600 images of 64 x 64, phash, 4 threads: 1.546 s before, 0.430 s now (1 thread: 1.528 s and 1.627 s; one machine). Hashes do not change.</li>
-<li>
-<em>gabor_feature_extraction()</em> no longer keeps the complex convolution results it never returns: peak memory of a 256 x 256 image with 5 scales and 8 orientations 83.6 MB before, 36.9 MB now (one machine). Results do not change.</li>
-<li>
-<em>ZCAwhiten()</em> uses a symmetric eigen-decomposition and two thin products instead of an svd and a rows x rows matrix: 512 x 512, k = 20: 0.811 s before, 0.427 s now (one machine). Results differ only by rounding (largest absolute difference 9.3e-14 on a 256 x 256 image, k = 50).</li>
-<li>
-<em>dilationErosion()</em> uses two separable passes without a matrix per pixel: 1024 x 1024 with a 3 x 3 filter 0.481 s before, 0.063 s now (one machine, debug build). Results do not change (identical on 4 cases; a NaN cell of the window is still skipped, as before: 12 x 10 image with 15 NaN, 8 filter and method cases identical to version 1.3.0).</li>
-<li>
-<em>phash()</em> / <em>hash_apply()</em>: the DCT computes its cosine vectors once per call and the matrix-to-image conversion copies the data directly: phash of 2000 images of 28 x 28 3.026 s before, 0.66 s now (one machine, debug build). Hashes do not change.</li>
-</ul></li>
+<h2 class="pkg-version" data-toc-text="1.3.1" id="openimager-131">OpenImageR 1.3.1<a class="anchor" aria-label="anchor" href="#openimager-131"></a></h2>
+<ul><li>I fixed the <em>‘superpixels()’</em> function: it no longer ends the R session for small or narrow images or for a very small or very big number of superpixels, the <em>“slico”</em> method works for every number of superpixels from 1 on, a number of superpixels bigger than the number of pixels (also <em>Inf</em>) is reduced to the number of pixels, and the <em>“slic”</em> method no longer loses memory in each call. <strong>Results can change</strong>: <em>‘lab_data’</em> of a 2-dimensional image is now the lightness (it was the b-channel, which is about 0), and it can be returned without <em>‘return_slic_data’</em>. Pixel values that are missing, infinite or outside of 0 to 255 (they gave wrong colours) and an output file that can not be written now give an error.</li>
+<li>I fixed the <em>“nearest”</em> method of the <em>‘resizeImage()’</em> function, which is also used by the <em>‘Augmentation()’</em> and the hash functions: the last row and column of the image are no longer replaced by the ones before them, images with a single row or column work, and there are no more warnings about the <em>‘width’</em> or <em>‘height’</em>. <strong>Results can change</strong>: each output pixel is now the input pixel at its centre, therefore resized images and hashes that use <em>resize = “nearest”</em> can differ from the previous versions.</li>
+<li>I fixed the <em>‘hash_apply()’</em> function: it no longer ends the R session with more than one thread, with missing values or with a <em>‘hash_size’</em> below 1, and <em>mode = “hash”</em> now uses the threads. The <em>‘hash_size’</em> is compared with the size of the images (it was compared with their number), and <em>‘rows’</em> times <em>‘columns’</em> has to be equal to the number of columns of the input matrix.</li>
+<li>The hash strings of <em>‘average_hash()’</em>, <em>‘dhash()’</em>, <em>‘phash()’</em> and <em>‘hash_apply()’</em> now include all bits. <strong>Results can change</strong>: the strings are longer if the square of <em>‘hash_size’</em> is not a multiple of 8 (a <em>‘hash_size’</em> of 4 or 8 gives strings of the same length as before).</li>
+<li>I fixed the <em>‘HOG()’</em> and <em>‘HOG_apply()’</em> functions for missing values (they gave an error or ended the R session): a missing pixel now gives a missing value in the first orientation of the cells next to it, all other cells keep their values.</li>
+<li>The <em>‘HOG_apply()’</em> and <em>‘hash_apply()’</em> functions now read folders with gray, RGB and RGBA images, also if the types differ or the file extensions are in upper case, and they name the files that are not images or that have a different size.</li>
+<li>The <em>‘average_hash()’</em>, <em>‘phash()’</em> and <em>‘dhash()’</em> functions now accept a data frame, as documented, and give a clear error for an invalid <em>‘MODE’</em>.</li>
+<li>The <em>‘phash’</em> method is faster, because the cosines are computed only once per image. The hashes do not change.</li>
+<li>I fixed the <em>‘warpAffine()’</em> function: an enlarged or rotated image no longer has holes (pixels with a value of 0), the result no longer depends on the number of threads, and a transformation matrix of a wrong size no longer ends the R session. <strong>Results can change</strong>: each output pixel is now the nearest input pixel (before, the input pixels were moved to the output and their positions were cut to integers). A transformation matrix that is not a 2 x 3 matrix with finite values or that has no inverse, and values of <em>‘R’</em>, <em>‘C’</em> or <em>‘threads’</em> below 1 now give an error.</li>
+<li>I fixed the <em>‘gabor_feature_engine()’</em> function of the <em>‘GaborFeatureExtract’</em> class. It no longer ends the R session if <em>‘img_nrow’</em> times <em>‘img_ncol’</em> is not equal to the number of columns of the input data (this is now an error), it accepts a data frame, and it is faster, especially for big filters. <strong>Results can change</strong>: <em>‘energy_aptitude’</em> now has the local energy in the first half of the columns and the amplitude in the second half, as in <em>‘gabor_feature_extraction()’</em> (before, the first half was the amplitude and the second half was 0).</li>
+<li>With <em>downsample_gabor = TRUE</em> the <em>‘magnitude’</em> of <em>‘gabor_feature_extraction()’</em> and <em>‘gabor_feature_engine()’</em> is now downsampled by rows and columns. <strong>Results can change</strong>: before, it had the values of the first columns of the image. The <em>‘gabor_feature_engine()’</em> now returns only the downsampled columns (the others were always 0), the matrices for <em>vectorize_magnitude = FALSE</em> have the downsampled size, and downsampling factors below 1 give an error.</li>
+<li>The vignette about the Gabor features now explains that its output and accuracies come from a previous version, where <em>‘energy_aptitude’</em> did not include the local energy.</li>
+<li>For packages that use the C++ headers of this package: the <em>‘inner_func_gabor()’</em> method of the <em>‘Gabor_Features’</em> class now returns the local energy and the amplitude (before, only the amplitude), and it also accepts an object with the filters, so that they are computed only once for many images. The <em>‘gaborFeatures_matrix()’</em> method of the same class now needs such an object. The methods <em>‘seq_rcpp_range()’</em> and <em>‘inner_dilate_erode()’</em> of the <em>‘Utility_functions’</em> class, and <em>‘func_dct()’</em> and <em>‘dct_2d()’</em> of the <em>‘Image_Hashing’</em> class no longer exist.</li>
+<li>I fixed the <em>‘rotateImage()’</em> function, which is also used by the <em>‘Augmentation()’</em> and <em>‘invariant_hash()’</em> functions: the image is no longer shifted and no longer loses rows and columns, 0 and 360 degrees return the image itself, multiples of 90 degrees only move the pixels, the <em>“bilinear”</em> method uses the correct four pixels and weights, and <em>mode = “full”</em> includes the whole image also if it is not square. <strong>Results can change</strong>: the pixel values for all angles, and the size of the output for <em>mode = “full”</em>, which now depends on the angle.</li>
+<li>The documentation of <em>‘rotateImage()’</em> and <em>‘rotateFixed()’</em> now includes the direction: <em>‘rotateImage()’</em> rotates counter-clockwise and <em>‘rotateFixed()’</em> clockwise (as before).</li>
+<li>I fixed the arguments for the crop, the rotation and the threshold of the <em>‘Augmentation()’</em> function. <strong>Results can change</strong>: <em>‘crop_width’</em> and <em>‘crop_height’</em> keep the given rows and columns (before, the crop was shifted by one pixel, and a crop up to the last row or column gave an error), the rotation uses the <em>‘rotate_method’</em> (before, it used the <em>‘resiz_method’</em>), and <em>‘image_thresh’</em> gives 1 for the pixels above the threshold and 0 for the others, as in <em>‘image_thresholding()’</em> (before, it was the opposite, and missing pixels became 1). A crop outside of the image now gives a clear error.</li>
+<li>The <em>‘ZCAwhiten()’</em> and <em>‘Augmentation()’</em> functions now accept as many components as the image has rows (before, <em>‘ZCAwhiten()’</em> compared <em>‘k’</em> with the number of columns and <em>‘Augmentation()’</em> allowed one component less).</li>
+<li>I fixed the <em>“bilinear”</em> method of the <em>‘resizeImage()’</em> function, which is also used by the <em>‘Augmentation()’</em> and the hash functions: the output values are always inside the range of the image (an enlarged image could have negative or too big values), the image is no longer shifted, images with a single row or column work, and an infinite pixel, or a missing pixel in <em>‘Augmentation()’</em>, no longer changes pixels that do not use it (<em>‘resizeImage()’</em> still gives an error for an image with missing pixels, as before). It also needs much less time and memory. <strong>Results can change</strong>: the positions are now based on the centres of the pixels, therefore resized images and hashes that use <em>resize = “bilinear”</em> can differ from the previous versions (a resize to the same size returns the image, as before).</li>
+<li>The documentation of <em>‘resizeImage()’</em> now explains that an image with a maximum of at most 1.0 is multiplied by 255 (as before), and what <em>‘normalize_pixels’</em> returns in this case.</li>
+<li>The <em>‘padding()’</em> function is faster for big images. The results do not change.</li>
+<li>I fixed the <em>‘dilationErosion()’</em> function: the window is now centred on the pixel (before, the pixel was its upper left corner, therefore objects moved up and left by half of the window). It is also faster, especially for big windows. <strong>Results can change</strong> for all windows bigger than 1 x 1.</li>
+<li>The <em>“LoG”</em> method of the <em>‘edge_detection()’</em> function now uses the <em>‘range_gauss’</em> parameter. <strong>Results can change</strong> if <em>‘range_gauss’</em> is not 2 (before, it was ignored). A gaussian filter whose weights are all equal, such as with a <em>‘gaussian_dims’</em> of 1 or 2, now gives a clear error.</li>
+<li>The <em>‘NormalizeObject()’</em>, <em>‘norm_matrix_range()’</em>, <em>‘edge_detection()’</em> and <em>‘imageShow()’</em> functions now work for images or colour channels with a single value: the normalized values are 0 (or the <em>‘min_value’</em> of <em>‘norm_matrix_range()’</em>) and no longer NaN. A missing pixel no longer gives an error in <em>‘edge_detection()’</em>.</li>
+<li>The <em>‘RGB_to_HSV()’</em> function now returns a saturation of 0 (before, NaN) for black pixels, and gives an error if the image does not have 3 channels. The documentation now includes the formulas and the units.</li>
+<li>I fixed the <em>‘RGB_to_Lab()’</em> function. <strong>Results can change</strong>: an image with values from 0 to 1, as returned by <em>‘readImage()’</em>, now gives the same colours as the image multiplied by 255 (before, all values were 0, except for pixels of exactly 1), decimals of images with values from 0 to 255 are no longer cut off, and a missing pixel is missing in the output. An array that does not have 3 channels now gives an error.</li>
+<li>The <em>‘superpixel_bbox()’</em> function now works for any labels, such as the labels of a cropped image or labels that start at 1 (before, they gave an error), and its time no longer grows with the number of labels. The <em>‘superpixel_bbox_subset()’</em> function gives a clear error if none of the labels exists and a warning if only some of them exist. The bounding boxes do not change.</li>
+<li>The <em>‘load_binary()’</em> function now gives an error if the file does not exist or can not be read (before, it returned an empty matrix).</li>
+<li>More than one C++ file of another package can now include the C++ headers of this package (before, the linker stopped with multiple definitions).</li>
+<li>I removed the <code>SystemRequirements</code> from the DESCRIPTION file.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.3.0" id="openimager-130">OpenImageR 1.3.0<a class="anchor" aria-label="anchor" href="#openimager-130"></a></h2><p class="text-muted">CRAN release: 2023-07-08</p>
@@ -159,8 +117,7 @@
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.2.1" id="openimager-121">OpenImageR 1.2.1<a class="anchor" aria-label="anchor" href="#openimager-121"></a></h2><p class="text-muted">CRAN release: 2022-01-27</p>
-<ul><li>I’ve fixed an mistake in the code of the <em>RGB_to_HSV()</em> function in the <em>inst/include/OpenImageRheader.h</em> file related to an <a href="https://stackoverflow.com/questions/70183472/converting-image-array-to-rgb-to-hsl-hsv-and-back" class="external-link">StackOverflow issue</a>
-</li>
+<ul><li>I’ve fixed an mistake in the code of the <em>RGB_to_HSV()</em> function in the <em>inst/include/OpenImageRheader.h</em> file related to an StackOverflow issue (<code>https://stackoverflow.com/q/70183472</code>)</li>
 <li>I’ve added the <em>‘normalize_pixels’</em> parameter to the <em>‘resizeImage()’</em> function and I’ve set it to FALSE so that output pixel values are not normalized by default</li>
 </ul></div>
     <div class="section level2">

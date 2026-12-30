@@ -67,6 +67,12 @@ third dimension is equal to 3) and it performs edge detection using one
 of the following filters : 'Frei_chen', 'LoG' (Laplacian of Gaussian),
 'Prewitt', 'Roberts_cross', 'Scharr', 'Sobel'
 
+The parameters *gaussian_dims*, *sigma*, *range_gauss* and
+*laplacian_type* are used only by the 'LoG' method. The weights of the
+gaussian filter are computed at *gaussian_dims* equally spaced positions
+from *-range_gauss* to *range_gauss*, therefore *gaussian_dims* must be
+at least 3.
+
 ## Author
 
 Lampros Mouselimis

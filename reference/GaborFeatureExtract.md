@@ -16,6 +16,12 @@ In case of an RGB image (3-dimensional where the third dimension is
 equal to 3) one can use the *rgb_2gray()* to convert the image to a
 2-dimensional one
 
+The *energy_aptitude* of the *gabor_feature_extraction* and
+*gabor_feature_engine* functions has first the local energy and then the
+amplitude of all filters (2 \* scales \* orientations columns). The
+*magnitude* has for each scale the (downsampled) rows times the
+(downsampled) columns of the image.
+
 I added the option *downsample_gabor* to the original matlab code based
 on the following question on stackoverflow :
 *https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filters*
@@ -168,7 +174,10 @@ https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filte
   either TRUE or FALSE. If TRUE then downsampling of data will take
   place. The *downsample_rows* and *downsample_cols* should be adjusted
   accordingly. Downsampling does not affect the output plots but the
-  output *gabor_features* ( gabor_feature_extraction function )
+  output *gabor_features*, which are then computed from every
+  *downsample_rows*-th row and every *downsample_cols*-th column of the
+  filtered images (starting from the first one) (
+  gabor_feature_extraction, gabor_feature_engine functions )
 
 - `plot_data`:
 
@@ -177,13 +186,15 @@ https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filte
 
 - `downsample_rows`:
 
-  either NULL or a numeric value specifying the factor of downsampling
-  along rows ( gabor_feature_extraction function )
+  either NULL or a numeric value (at least 1) specifying the factor of
+  downsampling along rows ( gabor_feature_extraction,
+  gabor_feature_engine functions )
 
 - `downsample_cols`:
 
-  either NULL or a numeric value specifying the factor of downsampling
-  along columns ( gabor_feature_extraction function )
+  either NULL or a numeric value (at least 1) specifying the factor of
+  downsampling along columns ( gabor_feature_extraction,
+  gabor_feature_engine functions )
 
 - `normalize_features`:
 
@@ -233,18 +244,19 @@ https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filte
 
 - `img_data`:
 
-  a numeric matrix specifying the input data (gabor_feature_engine
-  function)
+  a numeric matrix or data frame specifying the input data, where each
+  row is an image (gabor_feature_engine function)
 
 - `img_nrow`:
 
-  an integer specifying the number of rows of the input matrix
+  an integer specifying the number of rows of each image
   (gabor_feature_engine function)
 
 - `img_ncol`:
 
-  an integer specifying the number of columns of the input matrix
-  (gabor_feature_engine function)
+  an integer specifying the number of columns of each image. The
+  *img_nrow* times *img_ncol* must be equal to the number of columns of
+  *img_data* (gabor_feature_engine function)
 
 - `scales`:
 
@@ -273,17 +285,22 @@ https://stackoverflow.com/questions/49119991/feature-extraction-with-gabor-filte
   either TRUE or FALSE. If TRUE then downsampling of data will take
   place. The *downsample_rows* and *downsample_cols* should be adjusted
   accordingly. Downsampling does not affect the output plots but the
-  output *gabor_features* ( gabor_feature_extraction function )
+  output *gabor_features*, which are then computed from every
+  *downsample_rows*-th row and every *downsample_cols*-th column of the
+  filtered images (starting from the first one) (
+  gabor_feature_extraction, gabor_feature_engine functions )
 
 - `downsample_rows`:
 
-  either NULL or a numeric value specifying the factor of downsampling
-  along rows ( gabor_feature_extraction function )
+  either NULL or a numeric value (at least 1) specifying the factor of
+  downsampling along rows ( gabor_feature_extraction,
+  gabor_feature_engine functions )
 
 - `downsample_cols`:
 
-  either NULL or a numeric value specifying the factor of downsampling
-  along columns ( gabor_feature_extraction function )
+  either NULL or a numeric value (at least 1) specifying the factor of
+  downsampling along columns ( gabor_feature_extraction,
+  gabor_feature_engine functions )
 
 - `normalize_features`:
 
@@ -395,7 +412,6 @@ The objects of this class are cloneable with this method.
 ``` r
 
 library(OpenImageR)
-# \donttest{
 
 init_gb = GaborFeatureExtract$new()
 
@@ -474,6 +490,4 @@ list_images = list(im, im, im)
 
 plt_multi = init_gb$plot_multi_images(list_images, par_ROWS = 2, par_COLS = 2)
 
-
-# }
 ```

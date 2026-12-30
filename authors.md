@@ -28,13 +28,13 @@ Source:
 [`inst/CITATION`](https://github.com/mlampros/OpenImageR/blob/master/inst/CITATION)
 
 Mouselimis L (2026). *OpenImageR: An Image Processing Toolkit*. R
-package version 1.4.0, <https://CRAN.R-project.org/package=OpenImageR>.
+package version 1.3.1, <https://CRAN.R-project.org/package=OpenImageR>.
 
     @Manual{,
       title = {{OpenImageR}: An Image Processing Toolkit},
       author = {Lampros Mouselimis},
       year = {2026},
-      note = {R package version 1.4.0},
+      note = {R package version 1.3.1},
       url = {https://CRAN.R-project.org/package=OpenImageR},
     }
 
