@@ -11,6 +11,10 @@
 #' This function takes as input a matrix, data frame or array and saves the data in one of the supported image types ( .png, .jpeg, .jpg, .tiff ).
 #' Extension types similar to .tiff such as .tif, .TIFF, .TIF are also supported
 #'
+#' The pixel values can be in the range 0 to 1 (as returned by \emph{readImage()}) or in the range 0 to 255 (as returned by \emph{resizeImage()}). If the maximum of
+#' the image is at most 1.0, then the range is taken as 0 to 1, otherwise as 0 to 255 and the values are divided by 255.0 before they are saved. Values outside of
+#' these ranges give an error, \emph{NormalizeObject()} brings them to the range 0 to 1.
+#'
 #' @importFrom png writePNG
 #' @importFrom jpeg writeJPEG
 #' @importFrom tiff writeTIFF
@@ -35,6 +39,8 @@ writeImage = function(data, file_name, ...) {
   flag_type = strsplit(file_name, '[.]')[[1]]
   flag_type = flag_type[length(flag_type)]
 
+  if (flag_type %in% c("png", "jpg", "jpeg", "tiff", "tif", "TIFF", "TIF")) data = pixels_0_1(data)
+
   if (flag_type == "png") {
 
     png::writePNG(data, target = file_name, ...)
@@ -54,3 +60,23 @@ writeImage = function(data, file_name, ...) {
 }
 
 
+# writePNG(), writeJPEG() and writeTIFF() expect values between 0 and 1, bigger values give a wrong image without an error.
+# Rounding errors (a value slightly below 0 or above 1) are cut off, they do not change the range of the image
+
+pixels_0_1 = function(data, tol = 1e-6) {
+
+  if (!is.numeric(data) || inherits(data, 'nativeRaster')) return(data)
+
+  rng = suppressWarnings(range(data, na.rm = TRUE))
+
+  if (rng[1] < -tol || rng[2] > 255.0 + tol) {
+    stop(sprintf("The pixel values should be in the range 0 to 1 or 0 to 255, but they are between %s and %s. The 'NormalizeObject()' function returns values between 0 and 1.",
+                 format(rng[1], digits = 4), format(rng[2], digits = 4)), call. = FALSE)
+  }
+
+  if (rng[2] > 1.0 + tol) data = data / 255.0
+
+  data[!is.na(data) & data < 0.0] = 0.0
+  data[!is.na(data) & data > 1.0] = 1.0
+  data
+}

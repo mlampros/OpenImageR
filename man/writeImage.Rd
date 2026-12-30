@@ -22,6 +22,10 @@ This function writes 2- or 3-dimensional image (where the third dimension is equ
 \details{
 This function takes as input a matrix, data frame or array and saves the data in one of the supported image types ( .png, .jpeg, .jpg, .tiff ).
 Extension types similar to .tiff such as .tif, .TIFF, .TIF are also supported
+
+The pixel values can be in the range 0 to 1 (as returned by \emph{readImage()}) or in the range 0 to 255 (as returned by \emph{resizeImage()}). If the maximum of
+the image is at most 1.0, then the range is taken as 0 to 1, otherwise as 0 to 255 and the values are divided by 255.0 before they are saved. Values outside of
+these ranges give an error, \emph{NormalizeObject()} brings them to the range 0 to 1.
 }
 \examples{
 
