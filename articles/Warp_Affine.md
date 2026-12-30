@@ -84,7 +84,7 @@ res_3d = warpAffine(img = img,
                     verbose = TRUE)
 ```
 
-    ## time to complete : 0.0139 secs
+    ## time to complete : 0.0131 secs
 
 ``` r
 

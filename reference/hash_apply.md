@@ -93,6 +93,6 @@ path = paste0(system.file("tmp_images", "same_type", package = "OpenImageR"), '/
 
 res_phash = hash_apply(path, method = 'phash', mode = 'binary')
 #> 
-#> time to complete : 0.00116396 secs 
+#> time to complete : 0.00115943 secs 
 #> 
 ```
