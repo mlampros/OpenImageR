@@ -136,7 +136,7 @@ jobs:
         run: install.packages("jsonlite")
         shell: Rscript {0}
 
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: revdep-*
           path: revdep-results
